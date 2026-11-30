@@ -607,7 +607,7 @@ def test_week_calendar(tmp_path):
     assert not days["2026-11-26"]["trading"] and days["2026-11-27"]["early_close"]
     assert all(e["ny"].endswith("ET") and "(" not in e["ny"] for d in wk["days"] for e in d["macro"])
     txt = report.render_week({"week": wk}, "ru")
-    assert "Календарь недели · 23.11–27.11" in txt and "биржа закрыта" in txt and "CET" in txt
+    assert "Календарь недели · 23.11–27.11" in txt and "биржа закрыта" in txt and "08:30 (14:30)" in txt and "Влияние" in txt
     assert not re.search("[а-яА-Я]", report.render_week({"week": wk}, "en"))
 
 

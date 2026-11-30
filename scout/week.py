@@ -125,6 +125,33 @@ def ru_name(name: str) -> str:
     return base + suf
 
 
+# one short phrase per kind for the Telegram calendar
+SHORT = {
+    "cpi": ("горячая инфляция давит на акции, особенно техи", "hot inflation hits stocks, tech most"),
+    "pce": ("главная инфляция для ФРС: горячая → давит на акции", "the Fed's inflation gauge: hot → pressure on stocks"),
+    "ppi": ("цены производителей, намёк на будущий CPI", "producer prices, a hint at the next CPI"),
+    "nfp": ("сильный → ставки дольше высокие, слабый → ставки на снижение ставки", "strong → rates stay high, weak → cut bets"),
+    "unemp": ("рост → рынок труда остывает", "a rise → the labor market cools"),
+    "wages": ("рост зарплат → инфляция", "wage growth → inflation"),
+    "adp": ("разминка перед NFP", "a warm-up for NFP"),
+    "claims": ("резкий рост пугает рынок", "a jump scares the market"),
+    "jolts": ("много вакансий → ставки дольше высокие", "many openings → rates stay high"),
+    "ism_m": ("заводы: сильнее → ставки дольше высокие", "factories: stronger → rates stay high"),
+    "ism_s": ("услуги, большая часть экономики", "services, most of the economy"),
+    "pmi": ("подтверждение тренда экономики", "confirms the economic trend"),
+    "gdp": ("большой промах меняет взгляд на рецессию", "a big miss changes the recession view"),
+    "retail": ("расходы потребителей: сильнее → ставки выше", "consumer spending: stronger → higher rates"),
+    "sentiment": ("важны инфляционные ожидания", "inflation expectations matter"),
+    "fed_rate": ("решение ФРС: важен тон, движение в обе стороны", "Fed decision: the tone matters, moves both ways"),
+    "fed_minutes": ("протокол ФРС, обычно умеренно", "Fed minutes, usually modest"),
+    "fed_speak": ("намёки на ставки", "hints on rates"),
+    "durable": ("инвестиции бизнеса, умеренно", "business investment, modest"),
+    "housing": ("жильё, слабо на индекс", "housing, little effect on the index"),
+}
+IMPACT_ORDER = ["fed_rate", "cpi", "nfp", "pce", "ppi", "gdp", "retail", "ism_m", "ism_s", "jolts", "unemp", "wages",
+                "fed_speak", "fed_minutes", "adp", "claims", "sentiment", "pmi", "durable", "housing"]
+
+
 def kind_of(name: str):
     n = name.lower()
     for k, pats, hot, ru, en in KINDS:

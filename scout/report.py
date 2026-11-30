@@ -714,15 +714,16 @@ def _week_html(wk):
 
 
 def render_week(b: dict, lang: str = "ru") -> str | None:
-    """Telegram: the week calendar, sent on Monday morning."""
+    """Telegram: the week calendar on Monday morning, 2-4 short lines a day."""
+    from . import week as wkmod
+
     _set(lang)
     wk = (b.get("macro") or {}).get("week") if "macro" in b else b.get("week")
     if not wk or not wk.get("days"):
         return None
     mon, fri = _dt.date.fromisoformat(wk["mon"]), _dt.date.fromisoformat(wk["fri"])
     L = [f"🗓 <b>{t('Календарь недели', 'Week ahead')} · {mon.day:02d}.{mon.month:02d}–{fri.day:02d}.{fri.month:02d}</b>",
-         f"<i>{t('Время Нью-Йорка, в скобках — Мадрид.', 'New York time, Madrid in brackets.')}</i>"]
-    seen = set()
+         f"<i>{t('Время Нью-Йорка (Мадрид)', 'New York time (Madrid)')}</i>"]
     for d in wk["days"]:
         head = _short_day(d["date"])
         if not d["trading"]:
@@ -730,24 +731,39 @@ def render_week(b: dict, lang: str = "ru") -> str | None:
         elif d["early_close"]:
             head += " · " + t("сокращённый день", "early close")
         L += ["", f"<b>{E(head)}</b>"]
+        mac = []
         for e in d["macro"]:
-            line = f"{'❗' if e['imp'] == 'high' else '•'} {E(e['ny'])} ({E(e['mad'])}) {E(e['name'] if lang == 'en' else e.get('name_ru') or e['name'])}"
-            extra = _macro_line(e, html=False)
-            L.append(line + (f" · {E(extra)}" if extra else ""))
-            note = e.get("note_en" if lang == "en" else "note_ru")
-            if e["imp"] == "high" and note and e.get("kind") not in seen:
-                L.append(f"   <i>{E(note)}</i>")
-            seen.add(e.get("kind"))
-        for s in d["special"]:
-            L.append(f"⚡ {E(s['en'] if lang == 'en' else s['ru'])}")
+            nm = e["name"] if lang == "en" else e.get("name_ru") or e["name"]
+            hm = e["ny"].replace(" ET", "") + " (" + e["mad"].split()[0] + ")"
+            prior = f" {t('пред.', 'prior')} {_evnum(e['last'])}" if e.get("last") is not None and e["imp"] == "high" else ""
+            mac.append(f"{'❗' if e['imp'] == 'high' else ''}{E(nm)} {hm}{prior}")
+        if mac:
+            L.append(f"{t('Макро', 'Macro')}: " + "; ".join(mac))
         ern = d["earnings"]
         parts = [(t("до откр.", "pre"), ern.get("BMO")), (t("после закр.", "post"), ern.get("AMC")), ("", ern.get(""))]
-        txt = " · ".join(((lab + ": ") if lab else "") + _earn_list(xs, html=False) for lab, xs in parts if xs)
-        if d["also"]:
-            txt += (" · " if txt else "") + t("также ", "also ") + ", ".join(d["also"])
+        txt = "; ".join(((lab + " ") if lab else "") + ", ".join(f"<b>{E(x['ticker'])}</b>" if x.get("ours") else E(x["ticker"]) for x in xs)
+                        for lab, xs in parts if xs)
         if txt:
-            L.append(f"📊 {txt}")
-        if not d["macro"] and not d["special"] and not txt:
+            L.append(f"{t('Отчёты', 'Earnings')}: {txt}")
+        for s_ in d["special"]:
+            L.append(f"⚡ {E(s_['en'] if lang == 'en' else s_['ru'])}")
+        kinds = [e.get("kind") for e in d["macro"] if e.get("kind")]
+        top = next((k for k in wkmod.IMPACT_ORDER if k in kinds), None)
+        bits = []
+        if top:
+            bits.append(wkmod.SHORT[top][1 if lang == "en" else 0])
+        secs = []
+        for xs in ern.values():
+            for x in xs:
+                if x.get("sector") and (x.get("ours") or (x.get("cap") or 0) >= 2e11):
+                    lab = sectors.label(x["sector"], lang)
+                    if lab not in secs:
+                        secs.append(lab)
+        if secs:
+            bits.append(t("отчёты двигают: ", "earnings move: ") + ", ".join(secs))
+        if bits:
+            L.append(f"<i>{t('Влияние', 'Impact')}: {E('; '.join(bits))}</i>")
+        if len(L) and L[-1] == f"<b>{E(head)}</b>":
             L.append(t("важных событий нет", "no major events"))
     return "\n".join(L)
 
