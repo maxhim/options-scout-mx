@@ -213,6 +213,7 @@ def build(provider, as_of: dt.date, cfg: dict, log=print, now_ny: dt.datetime | 
     except Exception as ex:
         log(f"week: earnings calendar: {ex}")
         earn, errors = [], errors + ["earnings"]
+    log(f"week {mon}..{fri}: {len(macro)} macro events, {len(earn)} earnings from the source")
     spec = special(mon, fri)
     days = []
     for i in range(5):
