@@ -65,6 +65,7 @@ jobs:
           MODE: ${{ inputs.mode }}
         run: |
           if [ "$MODE" = timer-calendar ] || [ "$MODE" = calendar ]; then
+            echo "pages=false" >> "$GITHUB_OUTPUT"   # the calendar does not rebuild the site: don't redeploy the old one
             if [ "$MODE" = calendar ]; then python -m scout calendar --notify --test; else python -m scout calendar --notify --window; fi
             exit 0
           fi
@@ -91,13 +92,16 @@ jobs:
           git commit -m "brief $(date -u +%F-%H%M)" || echo "nothing to commit"
           git pull --rebase -q || true
           git push
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v4
+      - if: steps.scan.outputs.pages != 'false'
+        uses: actions/configure-pages@v5
+      - if: steps.scan.outputs.pages != 'false'
+        uses: actions/upload-pages-artifact@v4
         with:
           path: reports
       # deploy-pages иногда не видит только что загруженный артефакт (задержка на стороне GitHub):
       # пробуем ещё раз через 30 секунд, прежде чем считать запуск упавшим
       - id: deploy
+        if: steps.scan.outputs.pages != 'false'
         continue-on-error: true
         uses: actions/deploy-pages@v4
       - if: steps.deploy.outcome == 'failure'
