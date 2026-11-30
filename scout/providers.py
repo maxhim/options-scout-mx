@@ -227,12 +227,27 @@ class YFinanceProvider(Provider):
         return out[:limit]
 
     def econ_events(self, start, end):
+        """Yahoo returns every country's events and at most 100 per request, sorted by time, and has no region
+        filter: page through them, otherwise the first days' foreign events push the US ones out."""
         import pandas as pd
 
-        df = self._retry(lambda: self._yf.Calendars().get_economic_events_calendar(
-            start=start.isoformat(), end=end.isoformat(), limit=100))
+        key = ("econ", start.isoformat(), end.isoformat())
+        cache = self.__dict__.setdefault("_cal_cache", {})
+        if key in cache:
+            return cache[key]
+        cal, pages = self._yf.Calendars(), []
+        for off in range(0, 3000, 100):
+            df = self._retry(lambda off=off: cal.get_economic_events_calendar(
+                start=start.isoformat(), end=end.isoformat(), limit=100, offset=off, force=True))
+            if df is None or df.empty:
+                break
+            pages.append(df)
+            if len(df) < 100:
+                break
+        df = pd.concat(pages) if pages else None
         out = []
         if df is None or df.empty:
+            cache[key] = out
             return out
         for name, r in df.iterrows():
             if str(r.get("Region", "US")).upper() not in ("US", "USA", "UNITED STATES"):
@@ -251,7 +266,13 @@ class YFinanceProvider(Provider):
 
             out.append({"time": t.isoformat(), "name": str(name), "period": str(r.get("For") or ""),
                         "expected": num("Expected"), "last": num("Last"), "actual": num("Actual")})
-        return sorted(out, key=lambda e: e["time"])
+        seen, uniq = set(), []
+        for e in sorted(out, key=lambda e: e["time"]):
+            if (e["time"], e["name"]) not in seen:
+                seen.add((e["time"], e["name"]))
+                uniq.append(e)
+        cache[key] = uniq
+        return uniq
 
     def earnings_calendar(self, start, end, min_cap=10e9):
         import pandas as pd

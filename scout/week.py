@@ -93,6 +93,8 @@ RU_NAMES = [
     ("core pce", "Базовый PCE"), ("pce", "PCE инфляция"), ("core cpi", "Базовый CPI"), ("cpi", "CPI инфляция"),
     ("core ppi", "Базовый PPI"), ("ppi", "PPI цены производителей"),
     ("nonfarm payroll", "NFP: новые рабочие места"), ("non farm payroll", "NFP: новые рабочие места"),
+    ("non-farm payroll", "NFP: новые рабочие места"), ("u mich", "Настроения потребителей (Мичиган)"),
+    ("umich", "Настроения потребителей (Мичиган)"),
     ("unemployment rate", "Безработица"), ("average hourly earnings", "Зарплаты в час"),
     ("adp", "ADP: занятость в частном секторе"), ("initial jobless claims", "Первичные заявки на пособие"),
     ("continuing jobless claims", "Повторные заявки на пособие"), ("jolts", "JOLTS: вакансии"),
@@ -147,6 +149,13 @@ def reading(e: dict, lang: str = "ru") -> str:
                                                                   else " → холоднее: поддержка для снижения ставки")
     return ("above" if a > x else "below") + (" expectations → hotter: pressure on rates and stocks" if hotter
                                              else " expectations → cooler: supports rate cuts")
+
+
+# parts of a bigger release that only add noise next to it
+MINOR = ("manufacturing payrolls", "government payrolls", "private payrolls", "participation rate",
+         "u-6", "average weekly hours", "4-week average", "ex food", "ex-food")
+# OTC listings of foreign companies (five letters ending in F, like TRPCF): not traded on US exchanges
+OTC_FOREIGN = lambda t: len(t) == 5 and t.endswith("F") and t.isalpha()
 
 
 def week_range(now_ny: dt.datetime) -> tuple[dt.date, dt.date]:
@@ -212,12 +221,12 @@ def build(provider, as_of: dt.date, cfg: dict, log=print, now_ny: dt.datetime | 
                 continue
             imp = importance(e["name"])
             k, hot, ru, en = kind_of(e["name"])
-            if imp == "low" and not k:
+            if (imp == "low" and not k) or any(p in e["name"].lower() for p in MINOR):
                 continue
             ny_s, mad_s = tm(t)
             mac.append(e | {"imp": imp if imp != "low" else "medium", "kind": k, "ny": ny_s, "mad": mad_s, "name_ru": ru_name(e["name"]),
                             "note_ru": ru, "note_en": en, "reading_ru": reading(e, "ru"), "reading_en": reading(e, "en")})
-        de = [x for x in earn if x["date"] == d.isoformat()]
+        de = [x for x in earn if x["date"] == d.isoformat() and not OTC_FOREIGN(x["ticker"])]
         de.sort(key=lambda x: (x["ticker"] not in ours, -(x["cap"] or 0)))
         named, also = de[:6], de[6:12]
         for x in named:
