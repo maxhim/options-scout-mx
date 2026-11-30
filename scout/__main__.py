@@ -148,6 +148,13 @@ def main():
     bt.add_argument("--out", default=str(ROOT / "research" / "backtest"))
     bt.add_argument("--config")
     bt.add_argument("--notify", action="store_true")
+    c = sub.add_parser("calendar", help="the week calendar to Telegram (Monday 9:00 Madrid)")
+    c.add_argument("--provider", default=os.environ.get("SCOUT_PROVIDER", "yfinance"))
+    c.add_argument("--db", default=str(ROOT / "data" / "scout.db"))
+    c.add_argument("--config")
+    c.add_argument("--window", action="store_true", help="timer guard: Monday 8:30-11:00 Madrid, once a day")
+    c.add_argument("--test", action="store_true", help="owner only")
+    c.add_argument("--notify", action="store_true")
     d = sub.add_parser("demo")
     d.add_argument("--days", type=int, default=40)
     d.add_argument("--end", default=dt.date.today().isoformat())
@@ -166,6 +173,31 @@ def main():
         print(text)
         if a.notify and (diff["added"] or diff["removed"]):
             notify.telegram(text)  # service message: owner only
+        return
+
+    if a.cmd == "calendar":
+        from zoneinfo import ZoneInfo
+
+        from . import week
+
+        mad = dt.datetime.now(ZoneInfo("Europe/Madrid"))
+        if a.window and not (mad.weekday() == 0 and dt.time(8, 30) <= mad.time() <= dt.time(11, 0)):
+            print(f"not Monday morning in Madrid ({mad:%a %H:%M}), skipping")
+            return
+        store = Store(Path(a.db))
+        key = mad.date().isoformat()
+        if not a.test and ("WEEK", "calendar") in store.alerted_today(key):
+            print("the week calendar was already sent today, skipping")
+            return
+        ny = dt.datetime.now(ZoneInfo("America/New_York"))
+        prov = make_provider(a.provider, ny.date())
+        wk = week.build(prov, ny.date(), cfg, print, ny)
+        texts = {lang: report.render_week({"week": wk}, lang) for lang in ("ru", "en")}
+        print(texts["ru"])
+        if a.notify and texts["ru"]:
+            n, _ = deliver(texts, a.test, ROOT / "data" / "subscribers.enc")
+            if not a.test:
+                store.mark_alerted(key, [("WEEK", "calendar")])
         return
 
     if a.cmd == "backtest":

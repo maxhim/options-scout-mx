@@ -344,6 +344,8 @@ th{font-size:12px;color:var(--mut);font-weight:600;white-space:nowrap}
 .reg{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:18px}.reg h3{font-size:22px}.reg p{margin:6px 0 0}
 .idx{display:flex;gap:18px;flex-wrap:wrap;margin-top:10px;font-size:14px}
 .day{margin:16px 0 4px;font-size:13px;color:var(--mut);text-transform:uppercase;letter-spacing:.05em;font-weight:700}
+.wk-ev{display:grid;grid-template-columns:8.5em minmax(0,1fr);gap:10px;align-items:baseline;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.wk-ev small{color:var(--mut)}.wk-n{font-style:italic}
 .ev{display:grid;grid-template-columns:3.4em 5.2em minmax(0,1fr) auto;gap:10px;align-items:baseline;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
 .imp{font-size:11px;font-weight:700;padding:1px 6px;border-radius:4px;text-align:center}.imp.high{background:rgba(248,113,113,.15);color:var(--dn)}
 .imp.medium{background:rgba(245,165,36,.15);color:var(--y)}.ev small{color:var(--mut)}
@@ -424,9 +426,16 @@ def _market_pane(b):
         ev_html = f"<p class='empty'>{t('Календарь сейчас недоступен.', 'The calendar is unavailable right now.') if mac.get('events_error') else t('На неделе нет важных событий.', 'No major events this week.')}</p>"
     earn = "".join(f"<div class='ev'><b>{_exp(x['date'])}</b><small class='ny'></small><span><b>{E(x['ticker'])}</b> {t('отчёт', 'earnings')}</span>"
                    f"<span class='imp {'high' if x['days'] <= 7 else 'medium'}'>{t('через', 'in')} {x['days']} {t('дн.', 'd')}</span></div>" for x in mac.get("earnings", []))
-    tz = t("Время по Мадриду (и Нью-Йорку).", "Times in New York (and Madrid).")
-    return (f"{reg}<div class='two'><div><h2>{t('Календарь событий США', 'US economic calendar')}</h2><p class='sub'>{tz} {t('Важные и средние события на 7 дней.', 'High and medium impact, next 7 days.')}</p>{ev_html}</div>"
-            f"<div><h2>{t('Отчёты по вотчлисту', 'Watchlist earnings')}</h2><p class='sub'>{t('На 3 недели вперёд. Перед отчётом IV растёт, после — падает.', 'Next 3 weeks. IV rises into earnings and drops after.')}</p>"
+    wk = mac.get("week") or {}
+    rng = ""
+    if wk.get("mon"):
+        m_, f_ = _dt.date.fromisoformat(wk["mon"]), _dt.date.fromisoformat(wk["fri"])
+        rng = f" · {m_.day:02d}.{m_.month:02d}–{f_.day:02d}.{f_.month:02d}"
+    wk_sub = t("Время Нью-Йорка, в скобках — Мадрид. Под событием — чем оно может повлиять на рынок. ⚡ — особые события.",
+               "New York time, Madrid in brackets. Under each event: how it can move the market. ⚡ special events.")
+    week_html = _week_html(wk) if wk else ev_html
+    return (f"{reg}<div class='two'><div><h2>{t('Календарь недели', 'Week ahead')}{rng}</h2><p class='sub'>{wk_sub}</p>{week_html}</div>"
+            f"<div><h2>{t('Отчёты по нашему списку', 'Earnings on our list')}</h2><p class='sub'>{t('На 3 недели вперёд. Перед отчётом IV растёт, после — падает.', 'Next 3 weeks. IV rises into earnings and drops after.')}</p>"
             f"{earn or '<p class=empty>' + t('Отчётов в ближайшие 3 недели нет.', 'No earnings in the next 3 weeks.') + '</p>'}</div></div>")
 
 
@@ -528,7 +537,7 @@ def render_html(b: dict, lang: str = "ru") -> str:
 <div class="kpis">{kpis}</div>
 <nav class="tabs" role="tablist">{tab('mkt', t('Рынок', 'Market'))}{tab('opt', t('Опционы', 'Options'), len(b['options']) + len(b.get('rebounds', [])))}{tab('stk', t('Акции', 'Stocks'), len(b['stocks']))}{tab('jr', t('Журнал', 'Track record'), len(b['open']) or None)}</nav>
 <section class="pane" id="mkt">{_market_pane(b)}<div style="margin-top:28px">{_scanner(b)}</div></section>
-<section class="pane" id="opt" hidden>{_panic_note(b)}<h2>{t("Короткие · до 2 недель", "Short · up to 2 weeks")}</h2><p class="sub">{t('Лучшая идея в каждой ценовой категории: до $100, $100–200 и $200–500 (только с вероятностью прибыли от 40%). Цена — за 1 контракт (100 акций), она же максимальный убыток.', 'The best idea in each price tier: under $100, $100–200 and $200–500 (only with at least a 40% chance of profit). Price is per contract (100 shares) and is also the maximum loss.')}</p>
+<section class="pane" id="opt" hidden>{_panic_note(b)}{_overnight(b)}<h2>{t("Короткие · до 2 недель", "Short · up to 2 weeks")}</h2><p class="sub">{t('Лучшая идея в каждой ценовой категории: до $100, $100–200 и $200–500 (только с вероятностью прибыли от 40%). Цена — за 1 контракт (100 акций), она же максимальный убыток.', 'The best idea in each price tier: under $100, $100–200 and $200–500 (only with at least a 40% chance of profit). Price is per contract (100 shares) and is also the maximum loss.')}</p>
 <div class="cards">{cards}</div>
 <h2 style="margin-top:28px">{t("Длинные · 2–5 недель", "Long · 2–5 weeks")}</h2>
 <p class="sub">{t("Те же сигналы, но экспирация через 2–5 недель: дороже контракт, зато меньше теряется на времени и спреде. Журнал считает короткие и длинные отдельно — через 3 месяца сравним.", "The same signals with 2–5 week expirations: a pricier contract, but less lost to time decay and the spread. The track record counts short and long separately; we compare them after 3 months.")}</p>
@@ -612,6 +621,155 @@ def _tg_today_events(b):
     return "📅 " + ", ".join(f"{e['ny'] + ' ET' if _LANG == 'en' else e['mad']} {E(e['name'])}" for e in evs[:3])
 
 
+
+# ---------------------------------------------------------------- week calendar (scout/week.py)
+
+def _short_day(iso):
+    d = _dt.date.fromisoformat(iso)
+    if _LANG == "en":
+        return f"{EN_DAYS[d.weekday()][:3]} {EN_MON[d.month][:3]} {d.day}"
+    return f"{['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'][d.weekday()]} {d.day:02d}.{d.month:02d}"
+
+
+def _evnum(x):
+    return "—" if x is None else _num_ev(x)
+
+
+def _macro_line(e, html=True):
+    bits = []
+    if e.get("expected") is not None:
+        bits.append(f"{t('ожид.', 'exp.')} {_evnum(e['expected'])}")
+    if e.get("last") is not None:
+        bits.append(f"{t('пред.', 'prior')} {_evnum(e['last'])}")
+    if e.get("actual") is not None:
+        rd = e.get("reading_en" if _LANG == "en" else "reading_ru") or ""
+        bits.append((f"<b>{t('факт', 'actual')} {_evnum(e['actual'])}</b>" if html else f"{t('факт', 'actual')} {_evnum(e['actual'])}")
+                    + (f" — {E(rd)}" if rd else ""))
+    return " · ".join(bits)
+
+
+def _earn_list(xs, html=True):
+    out = []
+    for x in xs:
+        name = E(x["ticker"])
+        if x.get("ours"):
+            name = f"<b>{name}</b>"
+        if x.get("eps_est") is not None and x.get("cap") and x["cap"] >= 1e11:
+            name += f" <small>EPS {t('ожид.', 'est.')} ${x['eps_est']:.2f}</small>" if html else f" (EPS {t('ожид.', 'est.')} ${x['eps_est']:.2f})"
+        out.append(name)
+    return ", ".join(out)
+
+
+def _sector_note(day):
+    secs = []
+    for xs in day["earnings"].values():
+        for x in xs:
+            if x.get("sector") and (x.get("ours") or (x.get("cap") or 0) >= 2e11):
+                lab = sectors.label(x["sector"], _LANG)
+                if lab not in secs:
+                    secs.append(lab)
+    if not secs:
+        return ""
+    return t(f"Отчёты могут сдвинуть сектор: {', '.join(secs)}.", f"Reports may move: {', '.join(secs)}.")
+
+
+def _week_html(wk):
+    if not wk or not wk.get("days"):
+        return f"<p class='empty'>{t('Календарь недели сейчас недоступен.', 'The week calendar is unavailable right now.')}</p>"
+    seen, out = set(), []
+    for d in wk["days"]:
+        head = _short_day(d["date"])
+        if not d["trading"]:
+            head += " · " + t("биржа закрыта", "market closed")
+        elif d["early_close"]:
+            head += " · " + t("сокращённый день", "early close")
+        rows = []
+        for e in d["macro"]:
+            note = e.get("note_en" if _LANG == "en" else "note_ru") or ""
+            if e.get("kind") in seen:
+                note = ""
+            seen.add(e.get("kind"))
+            rows.append(f"<div class='wk-ev'><span class='wk-t'><b>{E(e['ny'])}</b> <small>({E(e['mad'])})</small></span>"
+                        f"<span>{E(e['name'] if _LANG == 'en' else e.get('name_ru') or e['name'])} <span class='imp {e['imp']}'>{t('ВАЖНО', 'HIGH') if e['imp'] == 'high' else t('средне', 'medium')}</span>"
+                        f"<br><small>{_macro_line(e)}</small>" + (f"<br><small class='wk-n'>{E(note)}</small>" if note else "") + "</span></div>")
+        for s in d["special"]:
+            txt = s["en"] if _LANG == "en" else s["ru"]
+            note = s["note_en"] if _LANG == "en" else s["note_ru"]
+            rows.append(f"<div class='wk-ev'><span class='wk-t'><b>{E(s['time'] + ' ET') if s['time'] else '·'}</b></span>"
+                        f"<span>⚡ {E(txt)}" + (f"<br><small class='wk-n'>{E(note)}</small>" if note else "") + "</span></div>")
+        ern = d["earnings"]
+        parts = [(t("до откр.", "before open"), ern.get("BMO")), (t("после закр.", "after close"), ern.get("AMC")),
+                 (t("время не указано", "time n/a"), ern.get(""))]
+        txt = " · ".join(f"{lab}: {_earn_list(xs)}" for lab, xs in parts if xs)
+        if d["also"]:
+            txt += (" · " if txt else "") + t("также ", "also ") + E(", ".join(d["also"]))
+        if txt:
+            sn = _sector_note(d)
+            rows.append(f"<div class='wk-ev'><span class='wk-t'><b>{t('Отчёты', 'Earnings')}</b></span><span>{txt}"
+                        + (f"<br><small class='wk-n'>{E(sn)}</small>" if sn else "") + "</span></div>")
+        if not rows:
+            rows.append(f"<p class='empty'>{t('Важных событий нет.', 'No major events.')}</p>")
+        out.append(f"<p class='day'>{E(head)}</p>" + "".join(rows))
+    return "".join(out)
+
+
+def render_week(b: dict, lang: str = "ru") -> str | None:
+    """Telegram: the week calendar, sent on Monday morning."""
+    _set(lang)
+    wk = (b.get("macro") or {}).get("week") if "macro" in b else b.get("week")
+    if not wk or not wk.get("days"):
+        return None
+    mon, fri = _dt.date.fromisoformat(wk["mon"]), _dt.date.fromisoformat(wk["fri"])
+    L = [f"🗓 <b>{t('Календарь недели', 'Week ahead')} · {mon.day:02d}.{mon.month:02d}–{fri.day:02d}.{fri.month:02d}</b>",
+         f"<i>{t('Время Нью-Йорка, в скобках — Мадрид.', 'New York time, Madrid in brackets.')}</i>"]
+    seen = set()
+    for d in wk["days"]:
+        head = _short_day(d["date"])
+        if not d["trading"]:
+            head += " · " + t("биржа закрыта", "market closed")
+        elif d["early_close"]:
+            head += " · " + t("сокращённый день", "early close")
+        L += ["", f"<b>{E(head)}</b>"]
+        for e in d["macro"]:
+            line = f"{'❗' if e['imp'] == 'high' else '•'} {E(e['ny'])} ({E(e['mad'])}) {E(e['name'] if lang == 'en' else e.get('name_ru') or e['name'])}"
+            extra = _macro_line(e, html=False)
+            L.append(line + (f" · {E(extra)}" if extra else ""))
+            note = e.get("note_en" if lang == "en" else "note_ru")
+            if e["imp"] == "high" and note and e.get("kind") not in seen:
+                L.append(f"   <i>{E(note)}</i>")
+            seen.add(e.get("kind"))
+        for s in d["special"]:
+            L.append(f"⚡ {E(s['en'] if lang == 'en' else s['ru'])}")
+        ern = d["earnings"]
+        parts = [(t("до откр.", "pre"), ern.get("BMO")), (t("после закр.", "post"), ern.get("AMC")), ("", ern.get(""))]
+        txt = " · ".join(((lab + ": ") if lab else "") + _earn_list(xs, html=False) for lab, xs in parts if xs)
+        if d["also"]:
+            txt += (" · " if txt else "") + t("также ", "also ") + ", ".join(d["also"])
+        if txt:
+            L.append(f"📊 {txt}")
+        if not d["macro"] and not d["special"] and not txt:
+            L.append(t("важных событий нет", "no major events"))
+    return "\n".join(L)
+
+
+def _tomorrow(b: dict) -> str:
+    """One line for the daily brief: what the next trading day brings."""
+    from . import week as wkmod
+
+    wk = (b.get("macro") or {}).get("week")
+    d = wkmod.next_day(wk or {}, _dt.date.fromisoformat(str(b["as_of"])[:10])) if wk else None
+    if not d:
+        return ""
+    bits = [f"{E(e['name'] if _LANG == 'en' else e.get('name_ru') or e['name'])} {E(e['ny'])} ({E(e['mad'])})" for e in d["macro"] if e["imp"] == "high"]
+    bits += [E(s["en"] if _LANG == "en" else s["ru"]) for s in d["special"]]
+    tick = [x["ticker"] for xs in d["earnings"].values() for x in xs][:5]
+    if tick:
+        bits.append(t("отчёты ", "earnings ") + ", ".join(tick))
+    if not bits:
+        return ""
+    return f"🗓 {t('Завтра', 'Next session')} ({_short_day(d['date'])}): " + "; ".join(bits)
+
+
 def render_text(b: dict, weekly: bool = False, lang: str = "ru") -> str:
     _set(lang)
     as_of = b["as_of"]
@@ -645,6 +803,8 @@ def render_text(b: dict, weekly: bool = False, lang: str = "ru") -> str:
         L += ["", f"<b>{t('НА ОТСКОК', 'SNAP-BACK')}</b> <i>{t('эксперимент, против тренда', 'experimental, counter-trend')}</i>"]
         for r in b["rebounds"]:
             L += ["", _tg_option(r, as_of)]
+    if (b["options"] or b.get("rebounds")) and _overnight(b):
+        L += ["", _overnight(b, html=False)]
     if b["stocks"]:
         L += ["", f"<b>{t('АКЦИИ', 'STOCKS')}</b>"]
         for r in b["stocks"]:
@@ -663,9 +823,24 @@ def render_text(b: dict, weekly: bool = False, lang: str = "ru") -> str:
                    + (t(f", в плюсе {sum(1 for x in pos if x > 0)}", f", {sum(1 for x in pos if x > 0)} in profit") if pos else ""))
     if res:
         L += ["", f"<b>{t('Итоги', 'Results')}</b>"] + res
+    tm = _tomorrow(b)
+    if tm:
+        L += ["", tm]
     if weekly:
         L += ["", render_weekly(b, _LANG)]
     return "\n".join(L)
+
+
+OVERNIGHT_FROM = "2026-12-07"   # Nasdaq and NYSE Arca trade stocks 23/5 from Sunday Dec 6, 9 pm ET
+
+
+def _overnight(b: dict, html: bool = True) -> str:
+    """Stocks now trade overnight, options do not: an option can't be closed or stopped until 9:30 ET."""
+    if str(b.get("as_of"))[:10] < OVERNIGHT_FROM:
+        return ""
+    txt = t("Акции теперь торгуются и ночью (23/5), а опционы — только 9:30–16:00 ET: ночью опцион не закрыть, стоп сработает лишь после открытия.",
+            "Stocks now also trade overnight (23/5), options only 9:30–16:00 ET: an option can't be closed overnight, a stop works only after the open.")
+    return f"<p class='note'>🌙 {E(txt)}</p>" if html else f"🌙 <i>{E(txt)}</i>"
 
 
 def render_weekly(b: dict, lang: str | None = None) -> str:

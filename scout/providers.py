@@ -69,6 +69,11 @@ class Provider:
         """US macro calendar: [{"time": ISO UTC, "name", "period", "expected", "last", "actual"}]."""
         return []
 
+    def earnings_calendar(self, start: D, end: D, min_cap: float = 10e9) -> list[dict]:
+        """US earnings between the dates, largest first:
+        [{"ticker", "company", "cap", "date" (New York date), "timing": "BMO"|"AMC"|"", "eps_est", "eps_act"}]."""
+        return []
+
 
 # --------------------------------------------------------------------------- Tradier
 class TradierProvider(Provider):
@@ -248,6 +253,31 @@ class YFinanceProvider(Provider):
                         "expected": num("Expected"), "last": num("Last"), "actual": num("Actual")})
         return sorted(out, key=lambda e: e["time"])
 
+    def earnings_calendar(self, start, end, min_cap=10e9):
+        import pandas as pd
+
+        df = self._retry(lambda: self._yf.Calendars().get_earnings_calendar(
+            market_cap=min_cap, filter_most_active=False, start=start.isoformat(),
+            end=(end + dt.timedelta(days=1)).isoformat(), limit=100))
+        out = []
+        if df is None or df.empty:
+            return out
+        for sym, r in df.iterrows():
+            t = r.get("Event Start Date")
+            if t is None or pd.isna(t):
+                continue
+            t = pd.Timestamp(t)
+            t = t.tz_localize("UTC") if t.tzinfo is None else t
+            day = t.tz_convert("America/New_York").date()
+            if not (start <= day <= end):
+                continue
+            num = lambda k: None if r.get(k) is None or pd.isna(r.get(k)) else float(r.get(k))
+            timing = str(r.get("Timing") or "").upper()
+            out.append({"ticker": str(sym), "company": str(r.get("Company") or sym), "cap": num("Marketcap"),
+                        "date": day.isoformat(), "timing": timing if timing in ("BMO", "AMC") else "",
+                        "eps_est": num("EPS Estimate"), "eps_act": num("Reported EPS")})
+        return sorted(out, key=lambda x: -(x["cap"] or 0))
+
     def recent_split(self, ticker, days=30):
         try:
             sp = self._retry(lambda: self._tk(ticker).splits)
@@ -405,6 +435,20 @@ class DemoProvider(Provider):
                 k += 1
             d += dt.timedelta(days=1)
         return out
+
+    def earnings_calendar(self, start, end, min_cap=10e9):
+        names = [("NVDA", "NVIDIA", 4.5e12), ("CRM", "Salesforce", 2.6e11), ("MRVL", "Marvell", 9e10),
+                 ("OKTA", "Okta", 1.5e10), ("SNOW", "Snowflake", 7e10), ("KR", "Kroger", 4.5e10)]
+        out, d, k = [], start, 0
+        while d <= end:
+            if d.weekday() < 5:
+                for _ in range(2):
+                    t, c, cap = names[k % len(names)]
+                    out.append({"ticker": t, "company": c, "cap": cap, "date": d.isoformat(),
+                                "timing": "AMC" if k % 2 else "BMO", "eps_est": 1.0 + k / 10, "eps_act": None})
+                    k += 1
+            d += dt.timedelta(days=1)
+        return sorted(out, key=lambda x: -x["cap"])
 
     def earnings_date(self, ticker):
         *_, phase = self._path(ticker)

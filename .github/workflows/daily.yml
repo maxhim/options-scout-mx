@@ -17,9 +17,9 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "test: проверка, журнал не трогается · brief: настоящий бриф · alert: настоящий дневной алерт · universe: обновить список кандидатов · timer-brief, timer-alert: для внешнего таймера cron-job.org (с проверкой окна, как у расписания)"
+        description: "test: проверка, журнал не трогается · brief: настоящий бриф · alert: настоящий дневной алерт · universe: обновить список кандидатов · calendar: тест календаря недели (только владельцу) · timer-brief, timer-alert, timer-calendar: для внешнего таймера cron-job.org (с проверкой окна)"
         type: choice
-        options: [test, brief, alert, universe, timer-brief, timer-alert]
+        options: [test, brief, alert, universe, calendar, timer-brief, timer-alert, timer-calendar]
         default: test
 
 permissions:
@@ -64,6 +64,10 @@ jobs:
           CRON: ${{ github.event.schedule }}
           MODE: ${{ inputs.mode }}
         run: |
+          if [ "$MODE" = timer-calendar ] || [ "$MODE" = calendar ]; then
+            if [ "$MODE" = calendar ]; then python -m scout calendar --notify --test; else python -m scout calendar --notify --window; fi
+            exit 0
+          fi
           if [ "$CRON" = "17 14 1 * *" ] || [ "$MODE" = universe ]; then
             python -m scout universe --notify
             exit 0

@@ -65,7 +65,19 @@ def _chg(bars, i):
         return None
 
 
-def summary(provider, as_of: dt.date, all_bars: dict | None, log=print) -> dict:
+def session_started(as_of: dt.date, now: dt.datetime | None = None) -> bool:
+    """Has the regular NYSE session of as_of opened? From Dec 6, 2026 Nasdaq and NYSE Arca trade 23/5, so a bar
+    dated today can appear overnight: only the exchange calendar tells whether "today" has really begun."""
+    from . import calendar as nyse
+
+    now = (now or dt.datetime.now(NY)).astimezone(NY)
+    if as_of < now.date():
+        return True
+    s = nyse.session(as_of)
+    return bool(s) and now >= s[0]
+
+
+def summary(provider, as_of: dt.date, all_bars: dict | None, log=print, now: dt.datetime | None = None) -> dict:
     """Yesterday and today in numbers: indices (futures before the open), rates, oil, bitcoin,
     best/worst sectors and stocks among the liquid universe, plus a few headlines."""
     from . import sectors
@@ -76,8 +88,13 @@ def summary(provider, as_of: dt.date, all_bars: dict | None, log=print) -> dict:
         log(f"market summary: {ex}")
         px = {}
     iso = as_of.isoformat()
+    if not session_started(as_of, now):   # overnight or pre-market bars dated today are not "today" yet
+        strip = lambda d: {k: [x for x in v if x["date"] != iso] for k, v in (d or {}).items()}
+        px = {k: v for k, v in px.items() if k in ("ES=F", "NQ=F", "YM=F", "BZ=F", "BTC-USD")} | {
+            k: v for k, v in strip(px).items() if k not in ("ES=F", "NQ=F", "YM=F", "BZ=F", "BTC-USD")}
+        all_bars = strip(all_bars)
     spx = px.get("^GSPC") or []
-    live = bool(spx) and spx[-1]["date"] == iso   # today's session already has a bar
+    live = bool(spx) and spx[-1]["date"] == iso   # today's regular session already has a bar
     yi, ti = (-2, -1) if live else (-1, None)
 
     def pair(sym):
@@ -158,7 +175,7 @@ def panic_state(provider, as_of: dt.date, cfg: dict, log=print) -> dict:
     return {"panic": bool(on), "vix": vix, "dd": dd, "vix_lim": vix_lim, "dd_lim": dd_lim}
 
 
-def build(provider, as_of: dt.date, rows: list[dict], log=print, all_bars: dict | None = None) -> dict:
+def build(provider, as_of: dt.date, rows: list[dict], log=print, all_bars: dict | None = None, cfg: dict | None = None) -> dict:
     vix = vix_chg = None
     try:
         vb = provider.history("^VIX", 10)
@@ -191,8 +208,15 @@ def build(provider, as_of: dt.date, rows: list[dict], log=print, all_bars: dict 
             summ["story"] = story.build(provider, as_of, summ, vix, vix_chg, events, log)
         except Exception as ex:
             log(f"market story failed: {ex}")
+    wk = None
+    try:
+        from . import week
+        now = dt.datetime.now(NY)
+        wk = week.build(provider, as_of, cfg or {}, log, now if as_of == now.date() else None)
+    except Exception as ex:
+        log(f"week calendar failed: {ex}")
     return {"regime": regime(vix, vix_chg, spy["m"]["trend"] if spy else None, breadth), "summary": summ,
-            "events": events, "events_error": ev_err, "earnings": earn,
+            "events": events, "events_error": ev_err, "earnings": earn, "week": wk,
             "index": [{"ticker": r["ticker"], "price": r["m"]["price"], "ret5": r["m"]["ret5"],
                        "trend": r["m"]["trend"], "iv30": r["m"].get("iv30"),
                        "day": r["m"]["price"] / r["m"]["prev_close"] - 1 if r["m"].get("prev_close") else None}

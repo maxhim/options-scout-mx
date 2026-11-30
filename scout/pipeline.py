@@ -244,7 +244,7 @@ def run(as_of: D, provider, store, cfg: dict, log=print, record: bool = True) ->
         "stats_all": journal.stats(closed), "stats_30": journal.stats(closed, since30),
         "recent_closed": closed[-12:][::-1], "errors": errors,
         "account": cfg["account"], "universe": universe_info, "near": near, "min_score": cfg["output"]["min_score"], "min_score_options": min((t["min_score"] for t in cfg["options"].get("tiers", [])), default=60),
-        "macro": market_tab.build(provider, as_of, rows, log, all_bars), "panic": panic,
+        "macro": market_tab.build(provider, as_of, rows, log, all_bars, cfg), "panic": panic,
         "dropped_bear": sorted({r["ticker"] for r in names if panic["panic"] and r["s"]["side"] == "bear"
                                 and (r.get("option") or r.get("stock"))}),
     }

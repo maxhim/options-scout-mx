@@ -578,3 +578,54 @@ def test_weekly_breakdown_by_kind_and_regime():
     txt = report.render_weekly({"week_closed": recs, "breakdown": bd}, lang="ru")
     assert "опционы 2–5 нед." in txt and "паника" in txt and "С начала журнала" in txt
     assert "Since the track record began" in report.render_weekly({"week_closed": [], "breakdown": bd}, lang="en")
+
+
+def test_week_calendar(tmp_path):
+    from zoneinfo import ZoneInfo
+    from scout import week
+    NYZ = ZoneInfo("America/New_York")
+    at = lambda y, m, d, h: dt.datetime(y, m, d, h, tzinfo=NYZ)
+    assert week.week_range(at(2026, 12, 2, 10)) == (dt.date(2026, 11, 30), dt.date(2026, 12, 4))
+    assert week.week_range(at(2026, 12, 4, 17)) == (dt.date(2026, 12, 7), dt.date(2026, 12, 11))   # Friday after the close
+    assert week.week_range(at(2026, 12, 5, 9)) == (dt.date(2026, 12, 7), dt.date(2026, 12, 11))    # weekend
+    # times: New York first, Madrid in brackets (CET in winter)
+    assert week.tm(dt.datetime(2026, 12, 1, 15, 0, tzinfo=dt.timezone.utc)) == ("10:00 ET", "16:00 CET")
+    # reading: hotter vs cooler depends on the indicator
+    assert "горячее" in week.reading({"name": "CPI m/m", "actual": 0.4, "expected": 0.3})
+    assert "холоднее" in week.reading({"name": "Initial Jobless Claims", "actual": 230, "expected": 210})
+    assert week.reading({"name": "CPI m/m", "actual": 0.3, "expected": 0.3}) == "в рамках ожиданий"
+    assert week.reading({"name": "CPI m/m", "actual": None, "expected": 0.3}) == ""
+    # special events from the yaml, multi-day ones show on their first day inside the week
+    f = tmp_path / "ev.yaml"
+    f.write_text("- {date: 2026-11-27, until: 2026-12-01, ru: Слушания, en: Hearing}\n- {date: 2026-12-20, ru: Позже}\n", encoding="utf-8")
+    sp = week.special(dt.date(2026, 11, 30), dt.date(2026, 12, 4), f)
+    assert [s["date"] for s in sp] == ["2026-11-30"] and sp[0]["en"] == "Hearing"
+    # the whole thing with the demo source: Thanksgiving closed, the day after is an early close
+    wk = week.build(DemoProvider(dt.date(2026, 11, 24)), dt.date(2026, 11, 24), CFG, log=lambda *_: None,
+                    now_ny=at(2026, 11, 24, 12))
+    days = {d["date"]: d for d in wk["days"]}
+    assert not days["2026-11-26"]["trading"] and days["2026-11-27"]["early_close"]
+    assert all(e["ny"].endswith("ET") and "(" not in e["ny"] for d in wk["days"] for e in d["macro"])
+    txt = report.render_week({"week": wk}, "ru")
+    assert "Календарь недели · 23.11–27.11" in txt and "биржа закрыта" in txt and "CET" in txt
+    assert not re.search("[а-яА-Я]", report.render_week({"week": wk}, "en"))
+
+
+def test_session_started_and_overnight_note():
+    from zoneinfo import ZoneInfo
+    from scout import market as mk
+    NYZ = ZoneInfo("America/New_York")
+    d = dt.date(2026, 12, 8)
+    assert not mk.session_started(d, dt.datetime(2026, 12, 8, 2, 0, tzinfo=NYZ))     # overnight session: not "today" yet
+    assert mk.session_started(d, dt.datetime(2026, 12, 8, 9, 31, tzinfo=NYZ))
+    assert mk.session_started(d, dt.datetime(2026, 12, 9, 2, 0, tzinfo=NYZ))         # a past day
+    b = {"as_of": "2026-12-08"}
+    assert "23/5" in report._overnight(b) and report._overnight({"as_of": "2026-12-04"}) == ""
+
+
+def test_brief_has_tomorrow_line(tmp_path):
+    d = dt.date(2026, 11, 24)
+    b = pipeline.run(d, DemoProvider(d), Store(tmp_path / "x.db"), CFG, log=lambda *_: None, record=False)
+    txt = report.render_text(b, lang="ru")
+    assert "🗓 Завтра (Ср 25.11)" in txt
+    assert "Календарь недели" in report.render_html(b)
