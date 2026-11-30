@@ -46,16 +46,16 @@ KINDS = [
     ("adp", ("adp",), True,
      "Частная оценка занятости за два дня до NFP. Рынок реагирует слабее, но задаёт ожидания на пятницу.",
      "Private payrolls two days before NFP. A smaller reaction, but it sets expectations for Friday."),
-    ("claims", ("jobless claims", "initial claims", "continuing claims"), False,
+    ("claims", ("jobless claims", "initial claims", "continuing claims", "jobless clm"), False,
      "Еженедельные заявки на пособие по безработице. Рост → рынок труда слабеет; резкий скачок пугает рынок.",
      "Weekly jobless claims. A rise → the labor market weakens; a sharp jump scares the market."),
     ("jolts", ("jolts",), True,
      "Открытые вакансии. Много вакансий → рынок труда горячий, зарплаты и инфляция дольше высокие.",
      "Job openings. Many openings → a hot labor market, wages and inflation stay high longer."),
-    ("ism_m", ("ism manufacturing",), True,
+    ("ism_m", ("ism manufacturing", "ism manuf", "ism mfg"), True,
      "Деловая активность заводов (выше 50 — рост). Сильнее ожиданий → экономика крепкая, но ставки дольше высокие; слабее → ставки на снижение ставки ФРС.",
      "Factory activity (above 50 = growth). Stronger → a solid economy but rates stay high; weaker → bets on Fed cuts."),
-    ("ism_s", ("ism services", "ism non-manufacturing"), True,
+    ("ism_s", ("ism services", "ism non-manufacturing", "ism n-mfg"), True,
      "Активность сферы услуг — большая часть экономики США. Сильнее → крепкая экономика и устойчивая инфляция услуг.",
      "Services activity, most of the US economy. Stronger → a solid economy and sticky services inflation."),
     ("pmi", ("pmi",), True,
@@ -79,7 +79,7 @@ KINDS = [
     ("fed_speak", ("powell", "fed chair", "fed member", "fomc member", "speaks"), None,
      "Выступление представителя ФРС: намёки на будущие ставки могут двигать рынок, особенно речь главы ФРС.",
      "A Fed official speaking: hints about future rates can move the market, especially from the Chair."),
-    ("durable", ("durable goods",), True,
+    ("durable", ("durable goods", "durables"), True,
      "Заказы на товары длительного пользования — индикатор инвестиций бизнеса. Обычно умеренная реакция.",
      "Durable goods orders, a gauge of business investment. Usually a modest reaction."),
     ("housing", ("housing", "home sales", "building permits", "housing starts"), True,
@@ -97,6 +97,8 @@ RU_NAMES = [
     ("umich", "Настроения потребителей (Мичиган)"),
     ("unemployment rate", "Безработица"), ("average hourly earnings", "Зарплаты в час"),
     ("adp", "ADP: занятость в частном секторе"), ("initial jobless claims", "Первичные заявки на пособие"),
+    ("initial jobless clm", "Первичные заявки на пособие"), ("ism n-mfg", "ISM услуги"), ("ism manuf", "ISM производство"),
+    ("ism mfg", "ISM производство"), ("durables", "Заказы на товары длит. пользования"),
     ("continuing jobless claims", "Повторные заявки на пособие"), ("jolts", "JOLTS: вакансии"),
     ("ism manufacturing prices", "ISM производство: цены"), ("ism manufacturing", "ISM производство"),
     ("ism services prices", "ISM услуги: цены"), ("ism services", "ISM услуги"), ("ism non-manufacturing", "ISM услуги"),
@@ -153,7 +155,9 @@ def reading(e: dict, lang: str = "ru") -> str:
 
 # parts of a bigger release that only add noise next to it
 MINOR = ("manufacturing payrolls", "government payrolls", "private payrolls", "participation rate",
-         "u-6", "average weekly hours", "4-week average", "ex food", "ex-food")
+         "u-6", "average weekly hours", "4-week average", "4wk avg", "ex food", "ex-food", "prices paid", "price paid",
+         "new orders", "employment idx", "bus act", "cont jobless", "continuing", "ex-def", "ex-transpt", "ex transp",
+         "dallas fed", "richmond fed", "kansas fed", "kc fed")
 # OTC listings of foreign companies (five letters ending in F, like TRPCF): not traded on US exchanges
 OTC_FOREIGN = lambda t: len(t) == 5 and t.endswith("F") and t.isalpha()
 
