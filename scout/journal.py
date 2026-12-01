@@ -95,7 +95,8 @@ def breakdown(recs: list[dict]) -> dict:
     Option results are the premium's change, stock results the price move in the idea's direction."""
     def agg(xs):
         rs = [x["result_r"] for x in xs]
-        return {"n": len(rs), "win": sum(1 for r in rs if r > 0), "avg": sum(rs) / len(rs) if rs else None}
+        return {"n": len(rs), "win": sum(1 for r in rs if r > 0), "avg": sum(rs) / len(rs) if rs else None,
+                "usd": sum(x.get("usd") or 0 for x in xs)}
 
     kinds = {}
     for k in KIND_LABEL:
@@ -120,7 +121,7 @@ def stats(recs: list[dict], since: str | None = None) -> dict:
             return {"n": 0, "win": None, "avg_r": None, "sum_r": 0.0}
         wins = sum(1 for x in xs if x["result_r"] > 0)
         tot = sum(x["result_r"] for x in xs)
-        return {"n": n, "win": wins / n, "avg_r": tot / n, "sum_r": tot}
+        return {"n": n, "win": wins / n, "avg_r": tot / n, "sum_r": tot, "usd": sum(x.get("usd") or 0 for x in xs)}
 
     by_kind, by_driver = defaultdict(list), defaultdict(list)
     for x in rs:
@@ -128,3 +129,55 @@ def stats(recs: list[dict], since: str | None = None) -> dict:
         by_driver[x["driver"]].append(x)
     return {"all": agg(rs), "kind": {k: agg(v) for k, v in by_kind.items()},
             "driver": {k: agg(v) for k, v in by_driver.items()}}
+
+
+# ---------------------------------------------------------------- money: what the ideas did in dollars
+
+def invested(rec: dict, cfg: dict) -> float:
+    """Model position: a fixed dollar amount per stock idea, the real price of the contracts per option idea."""
+    jc = cfg.get("journal", {})
+    p = rec["plan"]
+    if p["type"] == "stock":
+        return float(jc.get("stock_usd", 10000))
+    return p["entry"] * 100 * jc.get("option_contracts", 1)
+
+
+def usd(rec: dict, ret: float | None, cfg: dict) -> float | None:
+    return None if ret is None else invested(rec, cfg) * ret
+
+
+def _close_on(closes: dict[str, float], day: str) -> float | None:
+    """SPY close on the day, or the last one before it."""
+    ds = [d for d in closes if d <= day]
+    return closes[max(ds)] if ds else None
+
+
+def money(closed: list[dict], open_view: list[dict], spy: dict[str, float], cfg: dict, today: str) -> dict:
+    """Dollars made or lost: closed ideas by group and exit reason, open ideas marked to market,
+    and what the same money would have made in SPY over the same days."""
+    def group(xs):
+        pn = [usd(x, x["result_r"], cfg) for x in xs]
+        return {"n": len(xs), "win": sum(1 for v in pn if v > 0), "pnl": sum(pn), "invested": sum(invested(x, cfg) for x in xs)}
+
+    def spy_pnl(xs, end_key):
+        tot, ok = 0.0, False
+        for x in xs:
+            a, b = _close_on(spy, x["as_of"]), _close_on(spy, x.get(end_key) or today)
+            if a and b:
+                tot += invested(x, cfg) * (b / a - 1)
+                ok = True
+        return tot if ok else None
+
+    opts = [x for x in closed if x["plan"]["type"] != "stock"]
+    stks = [x for x in closed if x["plan"]["type"] == "stock"]
+    reasons = defaultdict(int)
+    for x in closed:
+        reasons[x.get("exit_reason") or ""] += 1
+    op = [o for o in open_view if o.get("pnl") is not None]
+    return {
+        "closed": group(closed) | {"options": group(opts), "stocks": group(stks), "reasons": dict(reasons),
+                                   "spy": spy_pnl(closed, "exit_date")},
+        "open": {"n": len(open_view), "pnl": sum(usd(o, o["pnl"], cfg) for o in op), "in_profit": sum(1 for o in op if o["pnl"] > 0),
+                 "priced": len(op), "spy": spy_pnl(open_view, "")},
+    }
+

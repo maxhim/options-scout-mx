@@ -573,7 +573,7 @@ def test_weekly_breakdown_by_kind_and_regime():
                                     "exit_date": "2026-12-04"}
     recs = [rec("option", 1.0, "panic"), rec("option", -0.5, "calm"), rec("option_long", 0.4, "calm"), rec("stock", 0.02, "calm")]
     bd = journal.breakdown(recs)
-    assert bd["kind"]["option"] == {"n": 2, "win": 1, "avg": 0.25}
+    assert bd["kind"]["option"] == {"n": 2, "win": 1, "avg": 0.25, "usd": 0}
     assert bd["regime"]["panic"]["n"] == 1 and bd["regime"]["calm"]["n"] == 2   # stocks are not in the option regime split
     txt = report.render_weekly({"week_closed": recs, "breakdown": bd}, lang="ru")
     assert "опционы 2–5 нед." in txt and "паника" in txt and "С начала журнала" in txt
@@ -658,3 +658,22 @@ def test_forex_factory_merge_and_sec_filings():
     b = {"as_of": "2026-11-24", "macro": {"filings": fs}, "options": [], "stocks": [], "rebounds": []}
     report._set("ru")
     assert "NVDA</a> — ❗уход или назначение руководителей" in report._tg_filings(b)
+
+
+def test_journal_in_dollars():
+    from scout import journal
+    cfg = {"journal": {"stock_usd": 10000, "option_contracts": 1}}
+    st = {"plan": {"type": "stock", "entry": 100.0, "side": "bear"}, "result_r": -0.12, "as_of": "2026-11-25",
+          "exit_date": "2026-11-30", "exit_reason": "стоп", "kind": "stock"}
+    op = {"plan": {"type": "option", "entry": 1.64}, "result_r": -0.506, "as_of": "2026-11-27", "exit_date": "2026-11-30",
+          "exit_reason": "стоп", "kind": "option"}
+    assert journal.usd(st, st["result_r"], cfg) == -1200.0
+    assert abs(journal.usd(op, op["result_r"], cfg) - (-82.98)) < 0.01   # the real contract: $164 -> about $81
+    spy = {"2026-11-25": 600.0, "2026-11-27": 610.0, "2026-11-30": 612.0}
+    m = journal.money([st, op], [], spy, cfg, "2026-11-30")
+    c = m["closed"]
+    assert c["n"] == 2 and c["win"] == 0 and round(c["pnl"], 2) == -1282.98
+    assert c["stocks"]["n"] == 1 and c["options"]["pnl"] < 0 and c["reasons"] == {"стоп": 2}
+    assert round(c["spy"], 2) == round(10000 * (612 / 600 - 1) + 164 * (612 / 610 - 1), 2)
+    report._set("ru")
+    assert report._usd(-1282.98) == "−$1,283" and report._usd(250) == "+$250"

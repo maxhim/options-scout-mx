@@ -233,15 +233,23 @@ def run(as_of: D, provider, store, cfg: dict, log=print, record: bool = True) ->
     store.prune_chains(3)
     store.commit()
     closed = store.closed_recs()
+    spy_closes = {b["date"]: b["close"] for b in (all_bars.get("SPY") or [])}
+    for x in closed + closed_today:
+        x["usd"] = journal.usd(x, x["result_r"], cfg)
+    for o in open_view:
+        o["usd"] = journal.usd(o, o.get("pnl"), cfg)
     since30 = (as_of - dt.timedelta(days=30)).isoformat()
     return {
         "as_of": iso, "provider": provider.name, "generated": dt.datetime.now(dt.timezone.utc).isoformat(timespec="minutes"),
         "market": [r for r in rows if r["market"]], "options": opt, "stocks": stk, "avoid": avoid[:6],
         "scanner": sorted(names, key=lambda r: -max(r.get("option_score", 0), r["s"]["stock_score"])),
         "open": [o for o in open_view if o["as_of"] < iso], "closed_today": closed_today, "new_ideas": new_ideas, "recorded": record, "rebounds": rebounds,
-        "breakdown": journal.breakdown(store.closed_recs()),
+        "breakdown": journal.breakdown(closed),
         "week_closed": [c for c in closed if c["exit_date"] >= (as_of - dt.timedelta(days=as_of.weekday())).isoformat()],
         "stats_all": journal.stats(closed), "stats_30": journal.stats(closed, since30),
+        "money_30": journal.money([c for c in closed if c["exit_date"] >= since30],
+                                  [o for o in open_view if o["as_of"] < iso], spy_closes, cfg, iso),
+        "money_all": journal.money(closed, [], spy_closes, cfg, iso), "stock_usd": cfg.get("journal", {}).get("stock_usd", 10000),
         "recent_closed": closed[-12:][::-1], "errors": errors,
         "account": cfg["account"], "universe": universe_info, "near": near, "min_score": cfg["output"]["min_score"], "min_score_options": min((t["min_score"] for t in cfg["options"].get("tiers", [])), default=60),
         "macro": market_tab.build(provider, as_of, rows, log, all_bars, cfg), "panic": panic,
