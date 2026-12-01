@@ -202,7 +202,7 @@ def reading(e: dict, lang: str = "ru") -> str:
 # parts of a bigger release that only add noise next to it
 MINOR = ("manufacturing payrolls", "government payrolls", "private payrolls", "participation rate",
          "u-6", "average weekly hours", "4-week average", "4wk avg", "ex food", "ex-food", "prices paid", "price paid",
-         "new orders", "employment idx", "bus act", "cont jobless", "continuing", "ex-def", "ex-transpt", "ex transp",
+         "new orders", "employment idx", "manufacturing prices", "services prices", "mfg prices", "bus act", "cont jobless", "continuing", "ex-def", "ex-transpt", "ex transp",
          "dallas fed", "richmond fed", "kansas fed", "kc fed")
 # OTC listings of foreign companies (five letters ending in F, like TRPCF): not traded on US exchanges
 OTC_FOREIGN = lambda t: len(t) == 5 and t.endswith("F") and t.isalpha()

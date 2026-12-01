@@ -770,10 +770,9 @@ def render_week(b: dict, lang: str = "ru") -> str | None:
             hm = e["ny"].replace(" ET", "") + " (" + e["mad"].split()[0] + ")"
             from .week import shown
             ex_, pr_, ac_ = shown(e, "expected", lang), shown(e, "last", lang), shown(e, "actual", lang)
-            prior = ""
-            if e["imp"] == "high":
-                prior = (f" {t('факт', 'actual')} {E(ac_)}" if ac_ else "") + (f" {t('ожид.', 'exp.')} {E(ex_)}" if ex_ else "") \
-                    + (f" {t('пред.', 'prior')} {E(pr_)}" if pr_ and not ac_ else "")
+            # actual once out, the forecast always, the prior only for the big ones
+            prior = (f" {t('факт', 'actual')} {E(ac_)}" if ac_ else "") + (f" {t('ожид.', 'exp.')} {E(ex_)}" if ex_ else "") \
+                + (f" {t('пред.', 'prior')} {E(pr_)}" if pr_ and not ac_ and e["imp"] == "high" else "")
             mac.append(f"{'❗' if e['imp'] == 'high' else ''}{E(nm)} {hm}{prior}")
         if mac:
             L.append(f"{t('Макро', 'Macro')}: " + "; ".join(mac))
