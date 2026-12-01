@@ -250,7 +250,7 @@ def run(as_of: D, provider, store, cfg: dict, log=print, record: bool = True) ->
         "money_30": journal.money([c for c in closed if c["exit_date"] >= since30],
                                   [o for o in open_view if o["as_of"] < iso], spy_closes, cfg, iso),
         "money_all": journal.money(closed, [o for o in open_view if o["as_of"] < iso], spy_closes, cfg, iso), "stock_usd": journal.stock_usd(cfg), "portfolio": journal.portfolio(cfg),
-        "recent_closed": closed[-12:][::-1], "errors": errors,
+        "recent_closed": closed[-12:][::-1], "closed_all": closed[::-1], "errors": errors,
         "account": cfg["account"], "universe": universe_info, "near": near, "min_score": cfg["output"]["min_score"], "min_score_options": min((t["min_score"] for t in cfg["options"].get("tiers", [])), default=60),
         "macro": market_tab.build(provider, as_of, rows, log, all_bars, cfg), "panic": panic,
         "dropped_bear": sorted({r["ticker"] for r in names if panic["panic"] and r["s"]["side"] == "bear"

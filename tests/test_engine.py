@@ -682,3 +682,16 @@ def test_journal_in_dollars():
     assert report._usdp(-522, 10000) == "−$522 (−5.2%)"
     slab = report._money_slab({"portfolio": 10000, "stock_usd": 1000, "money_all": m, "money_30": m})
     assert "$10,000 → $9,797" in slab and "−2.0%" in slab and "$10,000 → $10,200 (+2.0%)" in slab
+
+
+def test_journal_grouped_tables():
+    report._set("ru")
+    mk = lambda tk, kind, d, u: {"ticker": tk, "kind": kind, "as_of": "2026-11-20", "exit_date": d, "exit_reason": "стоп",
+                                 "exit_price": 1.0, "result_r": -0.5, "usd": u,
+                                 "plan": {"type": "stock", "side": "bear", "entry": 100.0} if kind == "stock" else
+                                 {"type": "option", "right": "call", "strike": 100.0, "exp": "2026-12-12", "entry": 1.0}}
+    closed = [mk(f"T{i}", "stock" if i % 2 else "option", f"2026-11-{10 + i:02d}", -10) for i in range(12)]
+    h = report._journal_tables({"portfolio": 10000, "open": [], "closed_all": closed})
+    assert "Открытые <i>0</i>" in h and "Закрытые <i>12</i>" in h and "Нет открытых идей." in h
+    assert "Акции · 6 шт." in h and "Опционы до 2 нед. · 6 шт." in h and "−$60 (−0.6%)" in h
+    assert h.count("class='extra' hidden") == 2 and "Показать все (12)" in h

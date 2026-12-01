@@ -354,6 +354,11 @@ details>summary{cursor:pointer}details.more{margin-top:10px;font-size:14px}detai
 table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
 th{font-size:12px;color:var(--mut);font-weight:600;white-space:nowrap}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:4px 0 12px}.seg button{background:none;border:0;color:inherit;font:inherit;padding:8px 14px;cursor:pointer}.seg button[aria-selected=true]{background:#2a3577;font-weight:600}.seg i{font-style:normal;opacity:.7}
+.jt{width:100%;table-layout:auto}.jt td{vertical-align:top}.jt td small{display:block;color:var(--mut);font-weight:400;white-space:nowrap}.jt td.num b{white-space:nowrap}
+.jt .grp th{cursor:pointer;text-align:start;background:#141a33;padding:8px 10px;font-weight:600}.jt .grp th span+span{float:inline-end}.jt .grp th::before{content:"▾ ";opacity:.6}
+.jt .shut .grp th::before{content:"▸ "}.jt .shut tr:not(.grp){display:none}.showall{margin-top:8px;background:none;border:1px solid var(--line);color:inherit;border-radius:8px;padding:6px 12px;cursor:pointer;font:inherit}
+@media (max-width:640px){.jt td,.jt th{padding:6px 4px;font-size:13px}.jt td.nw{white-space:normal;width:5.5em}.jt td small{white-space:normal;max-width:9em;margin-inline-start:auto}}
 .slab{background:linear-gradient(135deg,#2a3577,#1a2350);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:18px}.slab .big{font-size:30px;line-height:1.15}.slab .big small{font-size:.6em;opacity:.8}.slab p{margin:4px 0 0;color:#c9d0e3}
 .reg{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:18px}.reg h3{font-size:22px}.reg p{margin:6px 0 0}
 .idx{display:flex;gap:18px;flex-wrap:wrap;margin-top:10px;font-size:14px}
@@ -382,6 +387,9 @@ const tabs=[...document.querySelectorAll('.tabs button')];
 const show=id=>{for(const b of tabs){const on=b.dataset.t===id;b.setAttribute('aria-selected',on);document.getElementById(b.dataset.t).hidden=!on}};
 for(const b of tabs)b.addEventListener('click',()=>{show(b.dataset.t);history.replaceState(null,'','#'+b.dataset.t)});
 const h=location.hash.slice(1);if(tabs.length)show(tabs.some(b=>b.dataset.t===h)?h:tabs[0].dataset.t);
+for(const s of document.querySelectorAll('.seg button'))s.addEventListener('click',()=>{for(const o of document.querySelectorAll('.seg button')){const on=o===s;o.setAttribute('aria-selected',on);document.getElementById(o.dataset.j).hidden=!on}});
+for(const g of document.querySelectorAll('.jt .grp'))g.addEventListener('click',()=>g.parentElement.classList.toggle('shut'));
+for(const m of document.querySelectorAll('.showall'))m.addEventListener('click',()=>{for(const r of m.previousElementSibling.querySelectorAll('tr.extra'))r.hidden=false;m.remove()});
 for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}
 }
 try{
@@ -559,8 +567,6 @@ def render_html(b: dict, lang: str = "ru") -> str:
     stocks = "".join(_stock_card(r, as_of) for r in b["stocks"]) or (
         f"<p class='empty'>{t(f'Сильных идей по акциям нет: ни одна бумага не набрала силу {ms}.', f'No strong stock ideas: nothing reached strength {ms}.')}{near_p}</p>")
     avoid = "".join(f"<li><b>{E(a['ticker'])}</b> — {E(a.get('why_en', a['why']) if en else a['why'])}</li>" for a in b["avoid"])
-    opn = "".join(_open_row(r) for r in b["open"])
-    cls = "".join(_closed_row(r) for r in b["recent_closed"])
     drv = "".join(f"<tr><td>{E((NAMES_EN if en else NAMES).get(k, k))}</td><td class='num'>{v['n']}</td><td class='num'>{v['win'] * 100:.0f}%</td><td class='num'>{_usdp(v.get('usd'), b.get('portfolio') or 10000)}</td></tr>"
                   for k, v in sorted(b["stats_all"]["driver"].items(), key=lambda kv: -kv[1]["n"]) if v["n"])
     alltime = t(f" · за всё время {st['n']}", f" · all time {st['n']}") if st["n"] != st30["n"] else ""
@@ -598,12 +604,9 @@ def render_html(b: dict, lang: str = "ru") -> str:
 <section class="pane" id="stk" hidden>{_panic_note(b)}<p class="sub">{t('Идея на одну акцию, сколько брать — решаете вы. Цель — ожидаемое движение за 10 торговых дней, стоп — половина пути, но не ближе дневного шума.', 'One-share ideas: position size is up to you. Target is the expected move over 10 trading days; the stop is half of that, but never inside daily noise.')}</p>
 <div class="cards">{stocks}</div></section>
 <section class="pane" id="jr" hidden>{slab}
-<div class="two"><div><h2>{t('Открытые', 'Open')}</h2>
-{f'<table class="stack"><thead><tr><th>{t("Дата", "Date")}</th><th>{t("Идея", "Idea")}</th><th class="num">{t("Сейчас", "Now")}</th><th class="num">{t("Итог", "Result")}</th><th>{t("План", "Plan")}</th></tr></thead><tbody>{opn}</tbody></table>' if opn else f'<p class="empty">{t("Нет открытых идей.", "No open ideas.")}</p>'}
-</div><div><h2>{t('Закрытые', 'Closed')}</h2>
-{f'<table class="stack"><thead><tr><th>{t("Даты", "Dates")}</th><th>{t("Идея", "Idea")}</th><th class="num">{t("Выход", "Exit")}</th><th>{t("Причина", "Reason")}</th><th class="num">{t("Итог", "Result")}</th></tr></thead><tbody>{cls}</tbody></table>' if cls else f'<p class="empty">{t("Пока ни одна идея не закрыта.", "No idea has closed yet.")}</p>'}
-{f'<h2 style="margin-top:20px">{t("Какие сигналы работают", "Which signals work")}</h2><table><thead><tr><th>{t("Главный сигнал", "Main signal")}</th><th class="num">{t("Идей", "Ideas")}</th><th class="num">{t("В плюсе", "Winners")}</th><th class="num">{t("Итог", "Result")}</th></tr></thead><tbody>{drv}</tbody></table>' if drv else ''}
-</div></div><p class="note">{t(f'Все идеи торгуются с одного модельного счёта ${b.get("portfolio", 10000):,.0f}: опцион — 1 контракт по цене идеи, акция — ${b.get("stock_usd", 1000):,.0f} на идею. Мелким — изменение премии опциона или цены акции в сторону идеи. Идеи закрываются по тейку, стопу или дате выхода.', f'All ideas trade from one model account of ${b.get("portfolio", 10000):,.0f}: an option is 1 contract at the idea’s price, a stock is ${b.get("stock_usd", 1000):,.0f} per idea. Small print: the change in option premium or in the stock price in the idea’s direction. Ideas close at take-profit, stop or their exit date.')}</p></section>
+{_journal_tables(b)}
+{f'<details class="more" style="margin-top:20px"><summary>{t("Какие сигналы работают", "Which signals work")}</summary><table><thead><tr><th>{t("Главный сигнал", "Main signal")}</th><th class="num">{t("Идей", "Ideas")}</th><th class="num">{t("В плюсе", "Winners")}</th><th class="num">{t("Итог", "Result")}</th></tr></thead><tbody>{drv}</tbody></table></details>' if drv else ''}
+<p class="note">{t(f'Все идеи торгуются с одного модельного счёта ${b.get("portfolio", 10000):,.0f}: опцион — 1 контракт по цене идеи, акция — ${b.get("stock_usd", 1000):,.0f} на идею. Мелким — изменение премии опциона или цены акции в сторону идеи. Идеи закрываются по тейку, стопу или дате выхода.', f'All ideas trade from one model account of ${b.get("portfolio", 10000):,.0f}: an option is 1 contract at the idea’s price, a stock is ${b.get("stock_usd", 1000):,.0f} per idea. Small print: the change in option premium or in the stock price in the idea’s direction. Ideas close at take-profit, stop or their exit date.')}</p></section>
 <div class="join"><p><b>{t('Бриф в Telegram', 'The brief in Telegram')}</b><br>{t('Бот присылает его', 'The bot sends it')} {when}. {t('Бесплатно, отписка — /stop.', 'Free; unsubscribe with /stop.')}</p>
 <a class="sub-btn" href="{bot}" target="_blank" rel="noopener">{TG_ICON}<span>{t('Подписаться', 'Subscribe')}</span></a></div>
 <details class="more legend" style="margin-top:24px"><summary>{t('Как читать бриф', 'How to read the brief')}</summary>
@@ -617,6 +620,57 @@ def render_html(b: dict, lang: str = "ru") -> str:
 <script>{JS}</script>{_counter(b)}</body></html>"""
     return page.replace("@@FAV@@", _fav())
 
+
+
+KIND_ORDER = [("option", "Опционы до 2 нед.", "Options ≤2 wks"), ("option_long", "Опционы 2–5 нед.", "Options 2–5 wks"),
+              ("rebound", "Отскок до 2 нед.", "Snap-back ≤2 wks"), ("rebound_long", "Отскок 2–5 нед.", "Snap-back 2–5 wks"),
+              ("stock", "Акции", "Stocks")]
+CLOSED_SHOWN = 10
+
+
+def _jrow(rec, closed, hidden=False):
+    """One line per trade: idea, dates, result in dollars with the details in small print."""
+    p = rec["plan"]
+    if closed:
+        r = rec["result_r"]
+        dates = f"{_date(rec['as_of'])} → {_date(rec['exit_date'])}"
+        small = f"{_pct(r, 0)} · {E(_exit_reason(rec['exit_reason']))} · {t('выход', 'exit')} {_n(rec['exit_price'])}"
+    else:
+        r = rec.get("pnl")
+        dates = f"{_date(rec['as_of'])} → {t('до', 'by')} {_date(p.get('exit_by') or p.get('exp') or rec['as_of'])}"
+        small = f"{_pct(r, 0)} · {t('сейчас', 'now')} {_n(rec.get('current'))}"
+    cls = "" if r is None else ("up" if r > 0 else "dn")
+    return (f"<tr{' class=\'extra\' hidden' if hidden else ''}><td>{E(idea_label(rec))}</td><td class='nw'>{dates}</td>"
+            f"<td class='num {cls}'><b>{_usd(rec.get('usd'))}</b><small>{small}</small></td></tr>")
+
+
+def _jtable(recs, closed, acc):
+    if not recs:
+        return f"<p class='empty'>{t('Пока ни одна идея не закрыта.', 'No idea has closed yet.') if closed else t('Нет открытых идей.', 'No open ideas.')}</p>"
+    late = {id(x) for x in sorted(recs, key=lambda x: x["exit_date"], reverse=True)[CLOSED_SHOWN:]} if closed else set()
+    body = ""
+    for k, ru, en in KIND_ORDER + [(None, "Прочее", "Other")]:
+        g = [x for x in recs if (x.get("kind") or "option") == k] if k else [x for x in recs if x.get("kind") not in dict((a, 1) for a, *_ in KIND_ORDER)]
+        if not g:
+            continue
+        g.sort(key=lambda x: x["exit_date" if closed else "as_of"], reverse=True)
+        tot = sum(x.get("usd") or 0 for x in g)
+        n = len(g)
+        body += (f"<tbody><tr class='grp'><th colspan='3'><span>{t(ru, en)} · {n} {t('шт.', 'trades')}</span>"
+                 f"<span class='{'up' if tot > 0 else 'dn' if tot < 0 else ''}'>{_usdp(tot, acc)}</span></th></tr>"
+                 + "".join(_jrow(x, closed, id(x) in late) for x in g) + "</tbody>")
+    more = (f"<button class='showall' type='button'>{t(f'Показать все ({len(recs)})', f'Show all ({len(recs)})')}</button>" if late else "")
+    head = f"<thead><tr><th>{t('Идея', 'Idea')}</th><th>{t('Даты', 'Dates')}</th><th class='num'>{t('Итог', 'Result')}</th></tr></thead>"
+    return f"<table class='jt'>{head}{body}</table>{more}"
+
+
+def _journal_tables(b):
+    acc = b.get("portfolio") or 10000
+    op, cl = b["open"], b.get("closed_all") or b.get("recent_closed") or []
+    seg = (f"<div class='seg' role='tablist'><button type='button' data-j='jo' aria-selected='true'>{t('Открытые', 'Open')} <i>{len(op)}</i></button>"
+           f"<button type='button' data-j='jc' aria-selected='false'>{t('Закрытые', 'Closed')} <i>{len(cl)}</i></button></div>")
+    return (seg + f"<div id='jo' class='jpane'>{_jtable(op, False, acc)}</div>"
+            f"<div id='jc' class='jpane' hidden>{_jtable(cl, True, acc)}</div>")
 
 
 def _money_slab(b):
