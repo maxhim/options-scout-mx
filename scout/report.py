@@ -250,6 +250,13 @@ def _usd(v, sign=True):
     return (("+" if v > 0 else "−" if v < 0 else "") + s) if sign else s
 
 
+def _usdp(v, base):
+    """Dollars with the share of the account: −$522 (−5.2%)."""
+    if v is None:
+        return "—"
+    return f"{_usd(v)} ({_pct(v / base, 1)})" if base else _usd(v)
+
+
 def _open_row(rec):
     p, chg = rec["plan"], rec.get("pnl")
     cls = "" if chg is None else ("up" if chg >= 0 else "dn")
@@ -347,7 +354,7 @@ details>summary{cursor:pointer}details.more{margin-top:10px;font-size:14px}detai
 table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
 th{font-size:12px;color:var(--mut);font-weight:600;white-space:nowrap}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}
-.slab{background:linear-gradient(135deg,#2a3577,#1a2350);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:18px}.slab .big{font-size:34px;line-height:1}.slab p{margin:4px 0 0;color:#c9d0e3}
+.slab{background:linear-gradient(135deg,#2a3577,#1a2350);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:18px}.slab .big{font-size:30px;line-height:1.15}.slab .big small{font-size:.6em;opacity:.8}.slab p{margin:4px 0 0;color:#c9d0e3}
 .reg{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:18px}.reg h3{font-size:22px}.reg p{margin:6px 0 0}
 .idx{display:flex;gap:18px;flex-wrap:wrap;margin-top:10px;font-size:14px}
 .day{margin:16px 0 4px;font-size:13px;color:var(--mut);text-transform:uppercase;letter-spacing:.05em;font-weight:700}
@@ -519,6 +526,7 @@ def render_html(b: dict, lang: str = "ru") -> str:
     n_ideas = len(b["options"]) + len(b["stocks"])
     m30 = b.get("money_30") or {}
     mc, mo = m30.get("closed") or {}, m30.get("open") or {}
+    acc = b.get("portfolio") or 10000
     closed30 = (t(f"{st30['n']} закрыто, в плюсе {int(round(st30['win'] * st30['n']))}", f"{st30['n']} closed, {int(round(st30['win'] * st30['n']))} winners")
                 if st30["n"] else t("пока нет закрытых", "none closed yet"))
     kpis = (f"<div class='kpi reg-{rg.get('key', '')}'><small>{t('Рынок', 'Market')}</small><b>{E(reg_label)}</b>"
@@ -526,8 +534,8 @@ def render_html(b: dict, lang: str = "ru") -> str:
             f"<div class='kpi'><small>{t('Цели сегодня', 'Targets today')}</small><b>{n_ideas}</b>"
             f"<span>{len(b['options'])} {t('опц.', 'options')} + {len(b['stocks'])} {t('акц.', 'stocks')}</span></div>"
             f"<div class='kpi'><small>{t('В работе', 'Open')}</small><b>{len(b['open'])}</b>"
-            f"<span>{t(f'в плюсе {sum(1 for x in pos if x > 0)} · сейчас {_usd(mo.get('pnl'))}', f'{sum(1 for x in pos if x > 0)} in profit · now {_usd(mo.get('pnl'))}') if pos else t('открытых идей', 'open ideas')}</span></div>"
-            f"<div class='kpi'><small>{t('Итог 30 дней', '30-day result')}</small><b>{_usd(mc.get('pnl')) if st30['n'] else '—'}</b><span>{closed30}</span></div>")
+            f"<span>{t(f'в плюсе {sum(1 for x in pos if x > 0)} · сейчас {_usdp(mo.get("pnl"), acc)}', f'{sum(1 for x in pos if x > 0)} in profit · now {_usdp(mo.get("pnl"), acc)}') if pos else t('открытых идей', 'open ideas')}</span></div>"
+            f"<div class='kpi'><small>{t('Итог 30 дней', '30-day result')}</small><b>{_usd(mc.get('pnl')) if st30['n'] else '—'}</b><span>{_pct(mc['pnl'] / acc, 1) + ' ' + t('счёта', 'of account') + ' · ' if st30['n'] else ''}{closed30}</span></div>")
     title = _targets(n_ideas) if n_ideas else t("Целей нет", "No targets")
     mode = "hunt" if n_ideas else "circle"
     best = max(b["options"] + b["stocks"], key=lambda r: max(r.get("option_score", 0), r["s"]["stock_score"]), default=None)
@@ -553,11 +561,11 @@ def render_html(b: dict, lang: str = "ru") -> str:
     avoid = "".join(f"<li><b>{E(a['ticker'])}</b> — {E(a.get('why_en', a['why']) if en else a['why'])}</li>" for a in b["avoid"])
     opn = "".join(_open_row(r) for r in b["open"])
     cls = "".join(_closed_row(r) for r in b["recent_closed"])
-    drv = "".join(f"<tr><td>{E((NAMES_EN if en else NAMES).get(k, k))}</td><td class='num'>{v['n']}</td><td class='num'>{v['win'] * 100:.0f}%</td><td class='num'>{_usd(v.get('usd'))}</td></tr>"
+    drv = "".join(f"<tr><td>{E((NAMES_EN if en else NAMES).get(k, k))}</td><td class='num'>{v['n']}</td><td class='num'>{v['win'] * 100:.0f}%</td><td class='num'>{_usdp(v.get('usd'), b.get('portfolio') or 10000)}</td></tr>"
                   for k, v in sorted(b["stats_all"]["driver"].items(), key=lambda kv: -kv[1]["n"]) if v["n"])
     alltime = t(f" · за всё время {st['n']}", f" · all time {st['n']}") if st["n"] != st30["n"] else ""
     slab = (f"<div class='slab'>{_money_slab(b)}</div>"
-            if st30["n"] else f"<div class='slab'><div class='big'>{t('0 закрытых', '0 closed')}</div><p>{t('результаты появятся, когда закроются первые идеи', 'results appear once the first ideas close')}</p></div>")
+            if st["n"] else f"<div class='slab'><div class='big'>{t('0 закрытых', '0 closed')}</div><p>{t('результаты появятся, когда закроются первые идеи', 'results appear once the first ideas close')}</p></div>")
     errs = "".join(f"<li>{E(e['ticker'])}: {E(e['error'])}</li>" for e in b["errors"])
     badge = (f'<span class="badge">{t("демо-данные", "demo data")}</span>' if demo else '') + (f'<span class="badge">{t("тест", "test")}</span>' if test else '')
     tab = lambda tid, name, n=None: f"<button role='tab' data-t='{tid}'>{name}{f'<i>{n}</i>' if n is not None else ''}</button>"
@@ -595,7 +603,7 @@ def render_html(b: dict, lang: str = "ru") -> str:
 </div><div><h2>{t('Закрытые', 'Closed')}</h2>
 {f'<table class="stack"><thead><tr><th>{t("Даты", "Dates")}</th><th>{t("Идея", "Idea")}</th><th class="num">{t("Выход", "Exit")}</th><th>{t("Причина", "Reason")}</th><th class="num">{t("Итог", "Result")}</th></tr></thead><tbody>{cls}</tbody></table>' if cls else f'<p class="empty">{t("Пока ни одна идея не закрыта.", "No idea has closed yet.")}</p>'}
 {f'<h2 style="margin-top:20px">{t("Какие сигналы работают", "Which signals work")}</h2><table><thead><tr><th>{t("Главный сигнал", "Main signal")}</th><th class="num">{t("Идей", "Ideas")}</th><th class="num">{t("В плюсе", "Winners")}</th><th class="num">{t("Итог", "Result")}</th></tr></thead><tbody>{drv}</tbody></table>' if drv else ''}
-</div></div><p class="note">{t(f'Итог в долларах на модельную позицию: опцион — 1 контракт по цене идеи, акция — ${b.get("stock_usd", 10000):,.0f} на идею. Мелким — изменение премии опциона или цены акции в сторону идеи. Идеи закрываются по тейку, стопу или дате выхода.', f'Dollar result per model position: an option is 1 contract at the idea’s price, a stock is ${b.get("stock_usd", 10000):,.0f} per idea. Small print: the change in option premium or in the stock price in the idea’s direction. Ideas close at take-profit, stop or their exit date.')}</p></section>
+</div></div><p class="note">{t(f'Все идеи торгуются с одного модельного счёта ${b.get("portfolio", 10000):,.0f}: опцион — 1 контракт по цене идеи, акция — ${b.get("stock_usd", 1000):,.0f} на идею. Мелким — изменение премии опциона или цены акции в сторону идеи. Идеи закрываются по тейку, стопу или дате выхода.', f'All ideas trade from one model account of ${b.get("portfolio", 10000):,.0f}: an option is 1 contract at the idea’s price, a stock is ${b.get("stock_usd", 1000):,.0f} per idea. Small print: the change in option premium or in the stock price in the idea’s direction. Ideas close at take-profit, stop or their exit date.')}</p></section>
 <div class="join"><p><b>{t('Бриф в Telegram', 'The brief in Telegram')}</b><br>{t('Бот присылает его', 'The bot sends it')} {when}. {t('Бесплатно, отписка — /stop.', 'Free; unsubscribe with /stop.')}</p>
 <a class="sub-btn" href="{bot}" target="_blank" rel="noopener">{TG_ICON}<span>{t('Подписаться', 'Subscribe')}</span></a></div>
 <details class="more legend" style="margin-top:24px"><summary>{t('Как читать бриф', 'How to read the brief')}</summary>
@@ -612,31 +620,36 @@ def render_html(b: dict, lang: str = "ru") -> str:
 
 
 def _money_slab(b):
-    """Journal header in plain words: dollars, split by options and stocks, against SPY."""
-    m = b.get("money_30") or {}
-    c, o = m.get("closed") or {}, m.get("open") or {}
-    big = f"<div class='big'>{_usd(c.get('pnl'))}</div>"
-    lines = [t(f"результат закрытых сделок за 30 дней · {c.get('n', 0)} закрыто, в плюсе {c.get('win', 0)}",
-               f"result of trades closed in 30 days · {c.get('n', 0)} closed, {c.get('win', 0)} winners")]
+    """Journal header: one model account for all ideas, in dollars and % of the account, against SPY."""
+    acc = b.get("portfolio") or 10000
+    ma, m30 = b.get("money_all") or {}, b.get("money_30") or {}
+    c, c30, o = ma.get("closed") or {}, m30.get("closed") or {}, m30.get("open") or {}
+    pnl = c.get("pnl") or 0
+    big = (f"<div class='big'>{t('Счёт', 'Account')}: ${acc:,.0f} → ${acc + pnl:,.0f} "
+           f"<small>({_pct(pnl / acc, 1)})</small></div>")
+    lines = [t(f"закрыто {c.get('n', 0)}, в плюсе {c.get('win', 0)} · за 30 дней {_usdp(c30.get('pnl') or 0, acc)}",
+               f"{c.get('n', 0)} closed, {c.get('win', 0)} winners · last 30 days {_usdp(c30.get('pnl') or 0, acc)}")]
     parts = []
     if (c.get("options") or {}).get("n"):
         g = c["options"]
-        parts.append(t(f"опционы {_usd(g['pnl'])} ({g['n']} шт., по 1 контракту)", f"options {_usd(g['pnl'])} ({g['n']}, 1 contract each)"))
+        parts.append(t(f"опционы {_usdp(g['pnl'], acc)}, {g['n']} шт. по 1 контракту", f"options {_usdp(g['pnl'], acc)}, {g['n']} at 1 contract"))
     if (c.get("stocks") or {}).get("n"):
         g = c["stocks"]
-        su = f"${b.get('stock_usd', 10000):,.0f}"
-        parts.append(t(f"акции {_usd(g['pnl'])} ({g['n']} шт., по {su})", f"stocks {_usd(g['pnl'])} ({g['n']}, {su} each)"))
+        su = f"${b.get('stock_usd', 1000):,.0f}"
+        parts.append(t(f"акции {_usdp(g['pnl'], acc)}, {g['n']} шт. по {su}", f"stocks {_usdp(g['pnl'], acc)}, {g['n']} at {su}"))
     if parts:
         lines.append(" · ".join(parts))
-    if c.get("spy") is not None:
-        lines.append(t(f"те же деньги в SPY за те же дни: {_usd(c['spy'])}", f"the same money in SPY over the same days: {_usd(c['spy'])}"))
+    if ma.get("spy_account") is not None:
+        sp = ma["spy_account"]
+        lines.append(t(f"тот же счёт в SPY с {_date(ma['start'])}: ${acc:,.0f} → ${acc + sp:,.0f} ({_pct(sp / acc, 1)})",
+                       f"the same account in SPY since {_date(ma['start'])}: ${acc:,.0f} → ${acc + sp:,.0f} ({_pct(sp / acc, 1)})"))
     rs = c.get("reasons") or {}
     if rs:
         lab = {"стоп": t("стоп", "stop"), "тейк": t("цель", "target"), "выход по времени": t("по времени", "time exit"),
                "экспирация": t("экспирация", "expiry")}
         lines.append(t("как закрылись: ", "how they closed: ") + ", ".join(f"{lab.get(k, k)} {v}" for k, v in rs.items()))
     if o.get("n"):
-        now = _usd(o.get("pnl")) if o.get("priced") else "—"
+        now = _usdp(o.get("pnl"), acc) if o.get("priced") else "—"
         lines.append(t(f"открыто {o['n']}, сейчас {now}", f"{o['n']} open, now {now}"))
     return big + "".join(f"<p>{E(x)}</p>" for x in lines)
 
@@ -951,11 +964,12 @@ def render_weekly(b: dict, lang: str | None = None) -> str:
     else:
         us = [c.get("usd") or 0 for c in wk]
         best, worst = max(wk, key=lambda c: c.get("usd") or 0), min(wk, key=lambda c: c.get("usd") or 0)
-        out = (f"🗓 <b>{title}</b>: " + t(f"закрыто {len(wk)}, в плюсе {sum(1 for x in us if x > 0)}, итог {_usd(sum(us))}",
-                                         f"{len(wk)} closed, {sum(1 for x in us if x > 0)} winners, result {_usd(sum(us))}")
+        acc = b.get("portfolio") or 10000
+        out = (f"🗓 <b>{title}</b>: " + t(f"закрыто {len(wk)}, в плюсе {sum(1 for x in us if x > 0)}, итог {_usdp(sum(us), acc)}",
+                                         f"{len(wk)} closed, {sum(1 for x in us if x > 0)} winners, result {_usdp(sum(us), acc)}")
                + "\n" + t(f"лучшая {E(best['ticker'])} {_usd(best.get('usd'))} · худшая {E(worst['ticker'])} {_usd(worst.get('usd'))}",
                           f"best {E(best['ticker'])} {_usd(best.get('usd'))} · worst {E(worst['ticker'])} {_usd(worst.get('usd'))}"))
-    return out + _breakdown(b.get("breakdown") or {})
+    return out + _breakdown(b.get("breakdown") or {}, b.get("portfolio") or 10000)
 
 
 KIND_TG = {"option": ("опционы до 2 нед.", "options ≤2 wks"), "option_long": ("опционы 2–5 нед.", "options 2–5 wks"),
@@ -963,12 +977,12 @@ KIND_TG = {"option": ("опционы до 2 нед.", "options ≤2 wks"), "opt
            "stock": ("акции", "stocks")}
 
 
-def _breakdown(bd: dict) -> str:
+def _breakdown(bd: dict, acc: float = 10000) -> str:
     """Since the start of the track record: each kind, and options by the regime they were opened in."""
     if not bd.get("kind"):
         return ""
-    line = lambda name, a: f"• {name}: " + t(f"{a['n']} закрыто, в плюсе {a['win']}, итог {_usd(a.get('usd'))}",
-                                              f"{a['n']} closed, {a['win']} winners, result {_usd(a.get('usd'))}")
+    line = lambda name, a: f"• {name}: " + t(f"{a['n']} закрыто, в плюсе {a['win']}, итог {_usdp(a.get('usd'), acc)}",
+                                              f"{a['n']} closed, {a['win']} winners, result {_usdp(a.get('usd'), acc)}")
     L = ["", f"<b>{t('С начала журнала', 'Since the track record began')}</b>"]
     L += [line(t(*KIND_TG[k]), a) for k, a in bd["kind"].items() if k in KIND_TG]
     reg = bd.get("regime") or {}

@@ -662,18 +662,23 @@ def test_forex_factory_merge_and_sec_filings():
 
 def test_journal_in_dollars():
     from scout import journal
-    cfg = {"journal": {"stock_usd": 10000, "option_contracts": 1}}
+    cfg = {"journal": {"portfolio_usd": 10000, "stock_pct": 10, "option_contracts": 1}}
     st = {"plan": {"type": "stock", "entry": 100.0, "side": "bear"}, "result_r": -0.12, "as_of": "2026-11-25",
           "exit_date": "2026-11-30", "exit_reason": "стоп", "kind": "stock"}
     op = {"plan": {"type": "option", "entry": 1.64}, "result_r": -0.506, "as_of": "2026-11-27", "exit_date": "2026-11-30",
           "exit_reason": "стоп", "kind": "option"}
-    assert journal.usd(st, st["result_r"], cfg) == -1200.0
+    assert journal.usd(st, st["result_r"], cfg) == -120.0      # 10% of the $10,000 account
+
     assert abs(journal.usd(op, op["result_r"], cfg) - (-82.98)) < 0.01   # the real contract: $164 -> about $81
     spy = {"2026-11-25": 600.0, "2026-11-27": 610.0, "2026-11-30": 612.0}
     m = journal.money([st, op], [], spy, cfg, "2026-11-30")
     c = m["closed"]
-    assert c["n"] == 2 and c["win"] == 0 and round(c["pnl"], 2) == -1282.98
+    assert c["n"] == 2 and c["win"] == 0 and round(c["pnl"], 2) == -202.98
     assert c["stocks"]["n"] == 1 and c["options"]["pnl"] < 0 and c["reasons"] == {"стоп": 2}
-    assert round(c["spy"], 2) == round(10000 * (612 / 600 - 1) + 164 * (612 / 610 - 1), 2)
+    assert round(c["spy"], 2) == round(1000 * (612 / 600 - 1) + 164 * (612 / 610 - 1), 2)
+    assert m["portfolio"] == 10000 and m["start"] == "2026-11-25" and round(m["spy_account"], 2) == 200.0
     report._set("ru")
     assert report._usd(-1282.98) == "−$1,283" and report._usd(250) == "+$250"
+    assert report._usdp(-522, 10000) == "−$522 (−5.2%)"
+    slab = report._money_slab({"portfolio": 10000, "stock_usd": 1000, "money_all": m, "money_30": m})
+    assert "$10,000 → $9,797" in slab and "−2.0%" in slab and "$10,000 → $10,200 (+2.0%)" in slab

@@ -133,12 +133,21 @@ def stats(recs: list[dict], since: str | None = None) -> dict:
 
 # ---------------------------------------------------------------- money: what the ideas did in dollars
 
+def portfolio(cfg: dict) -> float:
+    return float(cfg.get("journal", {}).get("portfolio_usd", 10000))
+
+
+def stock_usd(cfg: dict) -> float:
+    jc = cfg.get("journal", {})
+    return portfolio(cfg) * jc.get("stock_pct", 10) / 100
+
+
 def invested(rec: dict, cfg: dict) -> float:
-    """Model position: a fixed dollar amount per stock idea, the real price of the contracts per option idea."""
+    """One model account for all ideas: a fixed share of it per stock idea, the real price of the contracts per option idea."""
     jc = cfg.get("journal", {})
     p = rec["plan"]
     if p["type"] == "stock":
-        return float(jc.get("stock_usd", 10000))
+        return stock_usd(cfg)
     return p["entry"] * 100 * jc.get("option_contracts", 1)
 
 
@@ -174,7 +183,11 @@ def money(closed: list[dict], open_view: list[dict], spy: dict[str, float], cfg:
     for x in closed:
         reasons[x.get("exit_reason") or ""] += 1
     op = [o for o in open_view if o.get("pnl") is not None]
+    start = min((x["as_of"] for x in list(closed) + list(open_view)), default=None)
+    a, b = (_close_on(spy, start), _close_on(spy, today)) if start else (None, None)
     return {
+        "portfolio": portfolio(cfg), "start": start,
+        "spy_account": portfolio(cfg) * (b / a - 1) if a and b else None,
         "closed": group(closed) | {"options": group(opts), "stocks": group(stks), "reasons": dict(reasons),
                                    "spy": spy_pnl(closed, "exit_date")},
         "open": {"n": len(open_view), "pnl": sum(usd(o, o["pnl"], cfg) for o in op), "in_profit": sum(1 for o in op if o["pnl"] > 0),
