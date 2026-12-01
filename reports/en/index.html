@@ -63,7 +63,12 @@ details>summary{cursor:pointer}details.more{margin-top:10px;font-size:14px}detai
 table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
 th{font-size:12px;color:var(--mut);font-weight:600;white-space:nowrap}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}
-.slab{background:linear-gradient(135deg,#2a3577,#1a2350);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:18px}.slab .big{font-size:34px;line-height:1}.slab p{margin:4px 0 0;color:#c9d0e3}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:4px 0 12px}.seg button{background:none;border:0;color:inherit;font:inherit;padding:8px 14px;cursor:pointer}.seg button[aria-selected=true]{background:#2a3577;font-weight:600}.seg i{font-style:normal;opacity:.7}
+.jt{width:100%;table-layout:auto}.jt td{vertical-align:top}.jt td small{display:block;color:var(--mut);font-weight:400;white-space:nowrap}.jt td.num b{white-space:nowrap}
+.jt .grp th{cursor:pointer;text-align:start;background:#141a33;padding:8px 10px;font-weight:600}.jt .grp th span+span{float:inline-end}.jt .grp th::before{content:"▾ ";opacity:.6}
+.jt .shut .grp th::before{content:"▸ "}.jt .shut tr:not(.grp){display:none}.showall{margin-top:8px;background:none;border:1px solid var(--line);color:inherit;border-radius:8px;padding:6px 12px;cursor:pointer;font:inherit}
+@media (max-width:640px){.jt td,.jt th{padding:6px 4px;font-size:13px}.jt td.nw{white-space:normal;width:5.5em}.jt td small{white-space:normal;max-width:9em;margin-inline-start:auto}}
+.slab{background:linear-gradient(135deg,#2a3577,#1a2350);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:18px}.slab .big{font-size:30px;line-height:1.15}.slab .big small{font-size:.6em;opacity:.8}.slab p{margin:4px 0 0;color:#c9d0e3}
 .reg{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:18px}.reg h3{font-size:22px}.reg p{margin:6px 0 0}
 .idx{display:flex;gap:18px;flex-wrap:wrap;margin-top:10px;font-size:14px}
 .day{margin:16px 0 4px;font-size:13px;color:var(--mut);text-transform:uppercase;letter-spacing:.05em;font-weight:700}
@@ -89,172 +94,172 @@ th{font-size:12px;color:var(--mut);font-weight:600;white-space:nowrap}
 <a class="sub-btn" href="https://t.me/option_scout_bot?start=en" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21.5 4.3 2.9 11.5c-1.3.5-1.3 1.3-.2 1.6l4.8 1.5 1.8 5.6c.2.6.4.8.9.8.4 0 .6-.2.9-.4l2.3-2.2 4.7 3.5c.9.5 1.5.2 1.7-.8l3.1-14.6c.3-1.3-.5-1.9-1.4-1.6ZM8.6 14.3l9.2-5.8c.4-.3.8-.1.5.2l-7.6 6.9-.3 3.2-1.8-4.5Z"/></svg><span class="lg">Get it in Telegram</span><span class="sm">Subscribe</span></a></div>
 <div class="hero hunt"><p class="sub2">Tuesday, December 1</p><h1>9 targets</h1>
 <svg class="ridge" viewBox="0 0 400 40" preserveAspectRatio="none" aria-hidden="true"><path d="M0 40 L0 26 L40 18 L70 24 L110 10 L150 22 L190 14 L240 26 L280 16 L330 24 L370 12 L400 20 L400 40Z" fill="#0b1020"/></svg>
-<div class="falcon" role="button" aria-label="What the falcon sees"><svg viewBox="26 0 60 70" aria-hidden="true"><g fill="currentColor"><path d="M43 32.5L27 30.5L27 39.5L43 37.5Z"/><path d="M38 35C45 30 62 29.5 72 31.5C76 32.3 79 33.6 80.5 35C79 36.4 76 37.7 72 38.5C62 40.5 45 40 38 35Z"/><path class="w w1" d="M68 32C70 22 64 10 50 2C55 12 55 22 52 32Z"/><path class="w w2" d="M68 38C70 48 64 60 50 68C55 58 55 48 52 38Z"/></g><path d="M80 34L84 35L80 36.2Z" fill="#f2a93b"/></svg></div><div class="say" aria-live="polite">Brightest target: APP — uptrend, stronger than market, +15.6% in 5d. Market: calm uptrend.</div></div>
-<div class="kpis"><div class='kpi reg-calm_up'><small>Market</small><b>Calm uptrend</b><span>VIX 19.7</span></div><div class='kpi'><small>Targets today</small><b>9</b><span>4 options + 5 stocks</span></div><div class='kpi'><small>Open</small><b>11</b><span>7 in profit · now +$1,217</span></div><div class='kpi'><small>30-day result</small><b>−$3,839</b><span>5 closed, 0 winners</span></div></div>
-<nav class="tabs" role="tablist"><button role='tab' data-t='mkt'>Market</button><button role='tab' data-t='opt'>Options<i>4</i></button><button role='tab' data-t='stk'>Stocks<i>5</i></button><button role='tab' data-t='jr'>Track record<i>11</i></button></nav>
-<section class="pane" id="mkt"><div class='reg'><p class='sub'>Market regime</p><h3>Calm uptrend</h3><p>Broad gains and a low VIX: long ideas work better, options are relatively cheap.</p><p class='sub'>VIX 19.7 (−10.2% today) · above SMA20: 61% of stocks</p><p class='sub' style='margin-top:12px'>Yesterday and today</p><p class='sum story'>Yesterday the S&amp;P 500 rose 0.6%, Nasdaq-100 +1.3%, Dow +0.1%. Among sectors, Consumer were weakest (−1.4%), Hardware &amp; storage strongest (+4.1%); the biggest mover was NET (+11.8%). Today the S&amp;P 500 rose 0.8%, Nasdaq-100 +1.4%, Dow +0.3%. That extended yesterday&#x27;s move. Today Consumer were weakest (−0.2%), Fintech &amp; crypto strongest (+5.0%); the biggest mover was MSTR (+9.1%). VIX 19.7: volatility is calm.</p><p class='sub' style='margin-top:12px'>Headlines</p><ul class='news'><li><a href='https://247wallst.com/investing/2026/12/01/mp-materials-and-usa-rare-earth-climb-6-as-thailands-planned-mining-chemical-ban-keeps-non-china-supply-in-focus-united-states-antimony-surges-12/' target='_blank' rel='noopener'>MP Materials and USA Rare Earth Climb 6% as Thailand’s Planned Mining Chemical Ban Keeps Non-China Supply in Focus; United States Antimony Surges 12%</a> <small>24/7 Wall St.</small></li><li><a href='https://247wallst.com/investing/2026/12/01/nebius-jumps-8-on-multiyear-gpu-deal-and-expanded-partner-network-iren-surges-10-applied-digital-rallies-9/' target='_blank' rel='noopener'>Nebius Jumps 8% on Multiyear GPU Deal and Expanded Partner Network, IREN Surges 10%; Applied Digital Rallies 9%</a> <small>24/7 Wall St.</small></li><li><a href='https://www.thestreet.com/crypto/markets/before-the-bell-crypto-just-did-something-wall-street-couldnt' target='_blank' rel='noopener'>Before the bell: Crypto just did something Wall Street couldn&#x27;t</a> <small>TheStreet</small></li><li><a href='https://247wallst.com/investing/2026/12/01/nuscale-power-rises-4-despite-bank-of-america-slashing-its-target-from-12-to-4-oklo-climbs-5-energy-fuels-rallies-4-on-rare-earth-milestones/' target='_blank' rel='noopener'>NuScale Power Rises 4% Despite Bank of America Slashing Its Target From $12 to $4; Oklo Climbs 5%, Energy Fuels Rallies 4% on Rare Earth Milestones</a> <small>24/7 Wall St.</small></li></ul></div><div class='two'><div><h2>Week ahead · 30.11–04.12</h2><p class='sub'>New York time, Madrid in brackets. Under each event: how it can move the market. ⚡ special events.</p><p class='day'>Mon Nov 30</p><div class='wk-ev'><span class='wk-t'><b>09:45 ET</b> <small>(15:45 CET)</small></span><span>Chicago PMI <span class='imp medium'>medium</span><br><small>exp. 54.2 · prior 55.3 · <b>actual 57.4</b> — above expectations → hotter: pressure on rates and stocks</small><br><small class='wk-n'>Business activity index (above 50 = growth). Usually a modest reaction, matters as trend confirmation.</small></span></div><div class='wk-ev'><span class='wk-t'><b>Earnings</b></span><span>time n/a: RBRK</span></div><p class='day'>Tue Dec 1</p><div class='wk-ev'><span class='wk-t'><b>09:45 ET</b> <small>(15:45 CET)</small></span><span>Final Manufacturing PMI <span class='imp medium'>medium</span><br><small>exp. 54.5 · prior 54.5</small></span></div><div class='wk-ev'><span class='wk-t'><b>10:00 ET</b> <small>(16:00 CET)</small></span><span>ISM Manufacturing PMI <span class='imp medium'>medium</span><br><small>exp. 55.0 · prior 55.5</small><br><small class='wk-n'>Factory activity (above 50 = growth). Stronger → a solid economy but rates stay high; weaker → bets on Fed cuts.</small></span></div><div class='wk-ev'><span class='wk-t'><b>10:00 ET</b> <small>(16:00 CET)</small></span><span>JOLTS Job Openings <span class='imp medium'>medium</span><br><small>exp. 7.44M · prior 7.52M</small><br><small class='wk-n'>Job openings. Many openings → a hot labor market, wages and inflation stay high longer.</small></span></div><div class='wk-ev'><span class='wk-t'><b>10:00 ET</b> <small>(16:00 CET)</small></span><span>FOMC Member Bowman Speaks <span class='imp medium'>medium</span><br><small></small><br><small class='wk-n'>A Fed official speaking: hints about future rates can move the market, especially from the Chair.</small></span></div><div class='wk-ev'><span class='wk-t'><b>·</b></span><span>⚡ Huang (NVDA) at closed-door House hearings<br><small class='wk-n'>Chip exports and AI: remarks can move NVDA and semiconductors.</small></span></div><div class='wk-ev'><span class='wk-t'><b>Earnings</b></span><span>after close: <b>MRVL</b> <small>EPS est. $1.10</small>, OKTA, NTAP, MDB, TCOM · time n/a: CPRT · also CRDO<br><small class='wk-n'>Reports may move: Semiconductors.</small></span></div><p class='day'>Wed Dec 2</p><div class='wk-ev'><span class='wk-t'><b>08:15 ET</b> <small>(14:15 CET)</small></span><span>ADP Non-Farm Employment Change <span class='imp medium'>medium</span><br><small>exp. 80K · prior 86K</small><br><small class='wk-n'>Private payrolls two days before NFP. A smaller reaction, but it sets expectations for Friday.</small></span></div><div class='wk-ev'><span class='wk-t'><b>Earnings</b></span><span>before open: BMO <small>EPS est. $3.72</small>, BNS <small>EPS est. $2.16</small> · after close: <b>CRM</b> <small>EPS est. $3.45</small>, <b>SNOW</b> <small>EPS est. $0.60</small>, FIVE, NTSK<br><small class='wk-n'>Reports may move: Software &amp; cloud.</small></span></div><p class='day'>Thu Dec 3</p><div class='wk-ev'><span class='wk-t'><b>08:30 ET</b> <small>(14:30 CET)</small></span><span>Unemployment Claims <span class='imp medium'>medium</span><br><small>exp. 190K · prior 189K</small><br><small class='wk-n'>Weekly jobless claims. A rise → the labor market weakens; a sharp jump scares the market.</small></span></div><div class='wk-ev'><span class='wk-t'><b>09:45 ET</b> <small>(15:45 CET)</small></span><span>Final Services PMI <span class='imp medium'>medium</span><br><small>exp. 54.8 · prior 54.7</small></span></div><div class='wk-ev'><span class='wk-t'><b>10:00 ET</b> <small>(16:00 CET)</small></span><span>ISM Services PMI <span class='imp medium'>medium</span><br><small>exp. 54.6 · prior 54.5</small><br><small class='wk-n'>Services activity, most of the US economy. Stronger → a solid economy and sticky services inflation.</small></span></div><div class='wk-ev'><span class='wk-t'><b>·</b></span><span>⚡ Huang (NVDA) testifies before the Senate Banking Committee<br><small class='wk-n'>Public testimony: headline risk on export controls for semiconductors.</small></span></div><div class='wk-ev'><span class='wk-t'><b>Earnings</b></span><span>before open: RY <small>EPS est. $4.15</small>, TD <small>EPS est. $2.49</small>, CM, KR, DG · after close: VEEV · also ULTA, IOT, DOCU, BF-A, BF-B, GWRE</span></div><p class='day'>Fri Dec 4</p><div class='wk-ev'><span class='wk-t'><b>08:30 ET</b> <small>(14:30 CET)</small></span><span>Average Hourly Earnings m/m <span class='imp high'>HIGH</span><br><small>exp. 0.3% · prior 0.4%</small><br><small class='wk-n'>Wage growth feeds future inflation. Hotter → pressure on rates and stocks.</small></span></div><div class='wk-ev'><span class='wk-t'><b>08:30 ET</b> <small>(14:30 CET)</small></span><span>Non-Farm Employment Change <span class='imp high'>HIGH</span><br><small>exp. 94K · prior 165K</small><br><small class='wk-n'>New jobs, the biggest monthly release. Stronger → rates stay high longer; weaker → bets on Fed cuts, but also recession fears.</small></span></div><div class='wk-ev'><span class='wk-t'><b>08:30 ET</b> <small>(14:30 CET)</small></span><span>Unemployment Rate <span class='imp high'>HIGH</span><br><small>exp. 4.1% · prior 4.1%</small><br><small class='wk-n'>Unemployment. A rise → the labor market cools: the Fed may cut, but it also signals a slowdown.</small></span></div><div class='wk-ev'><span class='wk-t'><b>10:00 ET</b> <small>(16:00 CET)</small></span><span>Prelim UoM Consumer Sentiment <span class='imp medium'>medium</span><br><small>exp. 53.4 · prior 51.0</small><br><small class='wk-n'>Consumer mood and inflation expectations; the inflation-expectations part matters most.</small></span></div><div class='wk-ev'><span class='wk-t'><b>10:00 ET</b> <small>(16:00 CET)</small></span><span>Prelim UoM Inflation Expectations <span class='imp medium'>medium</span><br><small>prior 4.3%</small></span></div></div><div><h2>Earnings on our list</h2><p class='sub'>Next 3 weeks. IV rises into earnings and drops after.</p><div class='ev'><b>12/09</b><small class='ny'></small><span><b>ADBE</b> earnings</span><span class='imp medium'>in 8 d</span></div><div class='ev'><b>12/14</b><small class='ny'></small><span><b>ORCL</b> earnings</span><span class='imp medium'>in 13 d</span></div><div class='ev'><b>12/17</b><small class='ny'></small><span><b>MU</b> earnings</span><span class='imp medium'>in 16 d</span></div><h2 style='margin-top:28px'>Company disclosures</h2><p class='sub'>Official SEC filings (8-K) on our list, last 4 days: management changes, big deals, incidents. ❗ = important.</p><div class='ev'><span class='when'>30.11</span><span><b>COIN</b> ❗executive or director change · <a href='https://www.sec.gov/Archives/edgar/data/1679788/000167978826000125/coin-20261130.htm' target='_blank' rel='noopener'>filing</a></span></div><div class='ev'><span class='when'>30.11</span><span><b>FSLR</b> other material event · <a href='https://www.sec.gov/Archives/edgar/data/1274494/000127449426000215/fslr-20261127.htm' target='_blank' rel='noopener'>filing</a></span></div><div class='ev'><span class='when'>30.11</span><span><b>MSTR</b> other material event · <a href='https://www.sec.gov/Archives/edgar/data/1050446/000119312526480940/mstr-20261130.htm' target='_blank' rel='noopener'>filing</a></span></div><div class='ev'><span class='when'>27.11</span><span><b>XYZ</b> other material event · <a href='https://www.sec.gov/Archives/edgar/data/1512673/000119312526480257/d66844d8k.htm' target='_blank' rel='noopener'>filing</a></span></div></div></div><div style="margin-top:28px"><h2>Top 10 by signal strength</h2><p class='sub'>Checked 112 stocks → 104 liquid (price ≥ $30, ≥ $300M traded a day, active options) → 33 fully analysed. ▲ long, ▼ short, ★ your watchlist. Tap a row for details.</p><div class='shead'><span>Ticker</span><span></span><span>Signal strength</span><span></span><span class='num'>Price</span><span class='num'>Day</span></div><div><details class="srow"><summary>
+<div class="falcon" role="button" aria-label="What the falcon sees"><svg viewBox="26 0 60 70" aria-hidden="true"><g fill="currentColor"><path d="M43 32.5L27 30.5L27 39.5L43 37.5Z"/><path d="M38 35C45 30 62 29.5 72 31.5C76 32.3 79 33.6 80.5 35C79 36.4 76 37.7 72 38.5C62 40.5 45 40 38 35Z"/><path class="w w1" d="M68 32C70 22 64 10 50 2C55 12 55 22 52 32Z"/><path class="w w2" d="M68 38C70 48 64 60 50 68C55 58 55 48 52 38Z"/></g><path d="M80 34L84 35L80 36.2Z" fill="#f2a93b"/></svg></div><div class="say" aria-live="polite">Brightest target: APP — uptrend, stronger than market, +14.6% in 5d. Market: calm uptrend.</div></div>
+<div class="kpis"><div class='kpi reg-calm_up'><small>Market</small><b>Calm uptrend</b><span>VIX 19.5</span></div><div class='kpi'><small>Targets today</small><b>9</b><span>4 options + 5 stocks</span></div><div class='kpi'><small>Open</small><b>10</b><span>5 in profit · now +$259 (+2.6%)</span></div><div class='kpi'><small>30-day result</small><b>−$352</b><span>−3.5% of account · 6 closed, 1 winners</span></div></div>
+<nav class="tabs" role="tablist"><button role='tab' data-t='mkt'>Market</button><button role='tab' data-t='opt'>Options<i>4</i></button><button role='tab' data-t='stk'>Stocks<i>5</i></button><button role='tab' data-t='jr'>Track record<i>10</i></button></nav>
+<section class="pane" id="mkt"><div class='reg'><p class='sub'>Market regime</p><h3>Calm uptrend</h3><p>Broad gains and a low VIX: long ideas work better, options are relatively cheap.</p><p class='sub'>VIX 19.5 (−11.2% today) · above SMA20: 58% of stocks</p><p class='sub' style='margin-top:12px'>Yesterday and today</p><p class='sum story'>Yesterday the S&amp;P 500 rose 0.6%, Nasdaq-100 +1.3%, Dow +0.1%. Among sectors, Consumer were weakest (−1.4%), Hardware &amp; storage strongest (+4.1%); the biggest mover was NET (+11.8%). Today the S&amp;P 500 rose 0.7%, Nasdaq-100 +1.4%, Dow +0.3%. That extended yesterday&#x27;s move. Today Consumer were weakest (−0.2%), Fintech &amp; crypto strongest (+4.4%); the biggest mover was HOOD (+8.1%). VIX 19.5: volatility is calm.</p><p class='sub' style='margin-top:12px'>Headlines</p><ul class='news'><li><a href='https://www.trefis.com/stock/bkng/articles/630160/what-is-booking-stock-s-biggest-opportunity/2026-12-01' target='_blank' rel='noopener'>What Is Booking Stock&#x27;s Biggest Opportunity?</a> <small>Trefis</small></li><li><a href='https://247wallst.com/investing/2026/12/01/heres-what-happened-to-1000-invested-in-lowes-before-the-2008-housing-crash/' target='_blank' rel='noopener'>Here’s What Happened to $1,000 Invested in Lowe’s Before the 2008 Housing Crash</a> <small>24/7 Wall St.</small></li><li><a href='https://247wallst.com/investing/2026/12/01/fundstrats-tom-lee-says-2027-could-bring-a-20-gain-for-the-sp-500/' target='_blank' rel='noopener'>Fundstrat’s Tom Lee Says 2027 Could Bring a 20% Gain for the S&amp;P 500</a> <small>24/7 Wall St.</small></li><li><a href='https://www.trefis.com/stock/panw/articles/630162/could-you-have-seen-palo-alto-networks-run-coming-2/2026-12-01' target='_blank' rel='noopener'>Could You Have Seen Palo Alto Networks&#x27; Run Coming?</a> <small>Trefis</small></li></ul></div><div class='two'><div><h2>Week ahead · 30.11–04.12</h2><p class='sub'>New York time, Madrid in brackets. Under each event: how it can move the market. ⚡ special events.</p><p class='day'>Mon Nov 30</p><div class='wk-ev'><span class='wk-t'><b>09:45 ET</b> <small>(15:45 CET)</small></span><span>Chicago PMI <span class='imp medium'>medium</span><br><small>exp. 54.2 · prior 55.3 · <b>actual 57.4</b> — above expectations → hotter: pressure on rates and stocks</small><br><small class='wk-n'>Business activity index (above 50 = growth). Usually a modest reaction, matters as trend confirmation.</small></span></div><div class='wk-ev'><span class='wk-t'><b>Earnings</b></span><span>time n/a: RBRK</span></div><p class='day'>Tue Dec 1</p><div class='wk-ev'><span class='wk-t'><b>09:45 ET</b> <small>(15:45 CET)</small></span><span>Final Manufacturing PMI <span class='imp medium'>medium</span><br><small>exp. 54.5 · prior 54.5</small></span></div><div class='wk-ev'><span class='wk-t'><b>10:00 ET</b> <small>(16:00 CET)</small></span><span>ISM Manufacturing PMI <span class='imp medium'>medium</span><br><small>exp. 55.0 · prior 55.5 · <b>actual 54.2</b> — below expectations → cooler: supports rate cuts</small><br><small class='wk-n'>Factory activity (above 50 = growth). Stronger → a solid economy but rates stay high; weaker → bets on Fed cuts.</small></span></div><div class='wk-ev'><span class='wk-t'><b>10:00 ET</b> <small>(16:00 CET)</small></span><span>JOLTS Job Openings <span class='imp medium'>medium</span><br><small>exp. 7.44M · prior 7.52M</small><br><small class='wk-n'>Job openings. Many openings → a hot labor market, wages and inflation stay high longer.</small></span></div><div class='wk-ev'><span class='wk-t'><b>10:00 ET</b> <small>(16:00 CET)</small></span><span>FOMC Member Bowman Speaks <span class='imp medium'>medium</span><br><small></small><br><small class='wk-n'>A Fed official speaking: hints about future rates can move the market, especially from the Chair.</small></span></div><div class='wk-ev'><span class='wk-t'><b>·</b></span><span>⚡ Huang (NVDA) at closed-door House hearings<br><small class='wk-n'>Chip exports and AI: remarks can move NVDA and semiconductors.</small></span></div><div class='wk-ev'><span class='wk-t'><b>Earnings</b></span><span>after close: <b>MRVL</b> <small>EPS est. $1.10</small>, OKTA, NTAP, MDB, TCOM · time n/a: CPRT · also CRDO<br><small class='wk-n'>Reports may move: Semiconductors.</small></span></div><p class='day'>Wed Dec 2</p><div class='wk-ev'><span class='wk-t'><b>08:15 ET</b> <small>(14:15 CET)</small></span><span>ADP Non-Farm Employment Change <span class='imp medium'>medium</span><br><small>exp. 80K · prior 86K</small><br><small class='wk-n'>Private payrolls two days before NFP. A smaller reaction, but it sets expectations for Friday.</small></span></div><div class='wk-ev'><span class='wk-t'><b>Earnings</b></span><span>before open: BMO <small>EPS est. $3.72</small>, BNS <small>EPS est. $2.16</small> · after close: <b>CRM</b> <small>EPS est. $3.45</small>, <b>SNOW</b> <small>EPS est. $0.60</small>, FIVE, NTSK<br><small class='wk-n'>Reports may move: Software &amp; cloud.</small></span></div><p class='day'>Thu Dec 3</p><div class='wk-ev'><span class='wk-t'><b>08:30 ET</b> <small>(14:30 CET)</small></span><span>Unemployment Claims <span class='imp medium'>medium</span><br><small>exp. 190K · prior 189K</small><br><small class='wk-n'>Weekly jobless claims. A rise → the labor market weakens; a sharp jump scares the market.</small></span></div><div class='wk-ev'><span class='wk-t'><b>09:45 ET</b> <small>(15:45 CET)</small></span><span>Final Services PMI <span class='imp medium'>medium</span><br><small>exp. 54.8 · prior 54.7</small></span></div><div class='wk-ev'><span class='wk-t'><b>10:00 ET</b> <small>(16:00 CET)</small></span><span>ISM Services PMI <span class='imp medium'>medium</span><br><small>exp. 54.6 · prior 54.5</small><br><small class='wk-n'>Services activity, most of the US economy. Stronger → a solid economy and sticky services inflation.</small></span></div><div class='wk-ev'><span class='wk-t'><b>·</b></span><span>⚡ Huang (NVDA) testifies before the Senate Banking Committee<br><small class='wk-n'>Public testimony: headline risk on export controls for semiconductors.</small></span></div><div class='wk-ev'><span class='wk-t'><b>Earnings</b></span><span>before open: RY <small>EPS est. $4.15</small>, TD <small>EPS est. $2.49</small>, CM, KR, DG · after close: VEEV · also ULTA, IOT, DOCU, BF-A, BF-B, GWRE</span></div><p class='day'>Fri Dec 4</p><div class='wk-ev'><span class='wk-t'><b>08:30 ET</b> <small>(14:30 CET)</small></span><span>Average Hourly Earnings m/m <span class='imp high'>HIGH</span><br><small>exp. 0.3% · prior 0.4%</small><br><small class='wk-n'>Wage growth feeds future inflation. Hotter → pressure on rates and stocks.</small></span></div><div class='wk-ev'><span class='wk-t'><b>08:30 ET</b> <small>(14:30 CET)</small></span><span>Non-Farm Employment Change <span class='imp high'>HIGH</span><br><small>exp. 94K · prior 165K</small><br><small class='wk-n'>New jobs, the biggest monthly release. Stronger → rates stay high longer; weaker → bets on Fed cuts, but also recession fears.</small></span></div><div class='wk-ev'><span class='wk-t'><b>08:30 ET</b> <small>(14:30 CET)</small></span><span>Unemployment Rate <span class='imp high'>HIGH</span><br><small>exp. 4.1% · prior 4.1%</small><br><small class='wk-n'>Unemployment. A rise → the labor market cools: the Fed may cut, but it also signals a slowdown.</small></span></div><div class='wk-ev'><span class='wk-t'><b>10:00 ET</b> <small>(16:00 CET)</small></span><span>Prelim UoM Consumer Sentiment <span class='imp medium'>medium</span><br><small>exp. 53.4 · prior 51.0</small><br><small class='wk-n'>Consumer mood and inflation expectations; the inflation-expectations part matters most.</small></span></div><div class='wk-ev'><span class='wk-t'><b>10:00 ET</b> <small>(16:00 CET)</small></span><span>Prelim UoM Inflation Expectations <span class='imp medium'>medium</span><br><small>prior 4.3%</small></span></div></div><div><h2>Earnings on our list</h2><p class='sub'>Next 3 weeks. IV rises into earnings and drops after.</p><div class='ev'><b>12/09</b><small class='ny'></small><span><b>ADBE</b> earnings</span><span class='imp medium'>in 8 d</span></div><div class='ev'><b>12/14</b><small class='ny'></small><span><b>ORCL</b> earnings</span><span class='imp medium'>in 13 d</span></div><h2 style='margin-top:28px'>Company disclosures</h2><p class='sub'>Official SEC filings (8-K) on our list, last 4 days: management changes, big deals, incidents. ❗ = important.</p><div class='ev'><span class='when'>30.11</span><span><b>COIN</b> ❗executive or director change · <a href='https://www.sec.gov/Archives/edgar/data/1679788/000167978826000125/coin-20261130.htm' target='_blank' rel='noopener'>filing</a></span></div><div class='ev'><span class='when'>30.11</span><span><b>FSLR</b> other material event · <a href='https://www.sec.gov/Archives/edgar/data/1274494/000127449426000215/fslr-20261127.htm' target='_blank' rel='noopener'>filing</a></span></div><div class='ev'><span class='when'>30.11</span><span><b>MSTR</b> other material event · <a href='https://www.sec.gov/Archives/edgar/data/1050446/000119312526480940/mstr-20261130.htm' target='_blank' rel='noopener'>filing</a></span></div><div class='ev'><span class='when'>27.11</span><span><b>XYZ</b> other material event · <a href='https://www.sec.gov/Archives/edgar/data/1512673/000119312526480257/d66844d8k.htm' target='_blank' rel='noopener'>filing</a></span></div></div></div><div style="margin-top:28px"><h2>Top 10 by signal strength</h2><p class='sub'>Checked 112 stocks → 104 liquid (price ≥ $30, ≥ $300M traded a day, active options) → 33 fully analysed. ▲ long, ▼ short, ★ your watchlist. Tap a row for details.</p><div class='shead'><span>Ticker</span><span></span><span>Signal strength</span><span></span><span class='num'>Price</span><span class='num'>Day</span></div><div><details class="srow"><summary>
 <b class="tk">APP<small>★</small></b><span class="arr bull">▲</span>
 <span class="sbar"><i class="bull" style="width:100%"></i></span><b class="sv">100</b>
-<span class="num px">$432.36</span><span class="num chg up">+5.7%</span>
-</summary><div class="sdet"><p class="why1">Software &amp; cloud · uptrend, stronger than market, +15.6% in 5d</p><dl class="kv3">
-<div><dt>IV30</dt><dd>59%</dd></div><div><dt>IV Rank</dt><dd>—</dd></div>
-<div><dt>IV/HV</dt><dd>0.50</dd></div><div><dt>Expected move</dt><dd>11.4%</dd></div>
-<div><dt>Put/Call OI</dt><dd>0.85</dd></div><div><dt>New OI calls / puts</dt><dd>+$11,282,920 / +$1,438,460</dd></div>
-<div><dt>Unusual volume</dt><dd>+$2,847,060</dd></div><div><dt>OI walls puts / calls</dt><dd>300.0 / 500.0</dd></div>
-<div><dt>Earnings</dt><dd>02/10, in 71 d</dd></div></dl><ul class="why"><li>Uptrend: price above SMA20, 5d +15.6%</li><li>Stronger than the market: +90.7% vs SPY over 20d</li><li>New OI: calls $11.3M vs puts $1.4M</li><li>Unusual volume $2.8M; largest: call 435 12-11 (1,448 vs OI 65)</li><li>Yesterday&#x27;s flow stuck as open interest: call 425 12-04 (+415 OI)</li><li>IV/HV 0.50: options are cheap (IV Rank after 17 more days of history)</li></ul></div></details><details class="srow"><summary>
-<b class="tk">LRCX</b><span class="arr bear">▼</span>
-<span class="sbar"><i class="bear" style="width:90%"></i></span><b class="sv">90</b>
-<span class="num px">$204.36</span><span class="num chg up">+3.2%</span>
-</summary><div class="sdet"><p class="why1">Semiconductors · downtrend, weaker than market</p><dl class="kv3">
-<div><dt>IV30</dt><dd>67%</dd></div><div><dt>IV Rank</dt><dd>—</dd></div>
-<div><dt>IV/HV</dt><dd>0.58</dd></div><div><dt>Expected move</dt><dd>6.5%</dd></div>
-<div><dt>Put/Call OI</dt><dd>0.88</dd></div><div><dt>New OI calls / puts</dt><dd>+$51,108,508 / +$72,870,172</dd></div>
-<div><dt>Unusual volume</dt><dd>+$16,655,660</dd></div><div><dt>OI walls puts / calls</dt><dd>180.0 / 210.0</dd></div>
-<div><dt>Earnings</dt><dd>01/27, in 57 d</dd></div></dl><ul class="why"><li>Downtrend: price below SMA20, 5d -2.6%</li><li>Weaker than the market: -8.4% vs SPY over 20d</li><li>New OI: calls $51.1M vs puts $72.9M</li><li>Unusual volume $16.7M; largest: put 520 12-18 (516 vs OI 200)</li><li>Yesterday&#x27;s flow stuck as open interest: put 165 12-18 (+2,800 OI)</li><li>IV/HV 0.58: options are cheap (IV Rank after 18 more days of history)</li></ul></div></details><details class="srow"><summary>
+<span class="num px">$428.69</span><span class="num chg up">+4.8%</span>
+</summary><div class="sdet"><p class="why1">Software &amp; cloud · uptrend, stronger than market, +14.6% in 5d</p><dl class="kv3">
+<div><dt>IV30</dt><dd>61%</dd></div><div><dt>IV Rank</dt><dd>—</dd></div>
+<div><dt>IV/HV</dt><dd>0.51</dd></div><div><dt>Expected move</dt><dd>10.9%</dd></div>
+<div><dt>Put/Call OI</dt><dd>0.85</dd></div><div><dt>New OI calls / puts</dt><dd>+$10,139,975 / +$1,333,638</dd></div>
+<div><dt>Unusual volume</dt><dd>+$4,247,700</dd></div><div><dt>OI walls puts / calls</dt><dd>300.0 / 500.0</dd></div>
+<div><dt>Earnings</dt><dd>02/10, in 71 d</dd></div></dl><ul class="why"><li>Uptrend: price above SMA20, 5d +14.6%</li><li>Stronger than the market: +89.2% vs SPY over 20d</li><li>New OI: calls $10.1M vs puts $1.3M</li><li>Unusual volume $4.2M; largest: call 435 12-11 (1,481 vs OI 65)</li><li>Yesterday&#x27;s flow stuck as open interest: call 425 12-04 (+415 OI)</li><li>IV/HV 0.51: options are cheap (IV Rank after 17 more days of history)</li></ul></div></details><details class="srow"><summary>
 <b class="tk">UPS</b><span class="arr bull">▲</span>
-<span class="sbar"><i class="bull" style="width:89%"></i></span><b class="sv">89</b>
-<span class="num px">$114.37</span><span class="num chg up">+0.7%</span>
-</summary><div class="sdet"><p class="why1">Industrials &amp; defense · uptrend, stronger than market, +5.4% in 5d</p><dl class="kv3">
+<span class="sbar"><i class="bull" style="width:96%"></i></span><b class="sv">96</b>
+<span class="num px">$115.53</span><span class="num chg up">+1.7%</span>
+</summary><div class="sdet"><p class="why1">Industrials &amp; defense · uptrend, stronger than market, +6.5% in 5d</p><dl class="kv3">
 <div><dt>IV30</dt><dd>22%</dd></div><div><dt>IV Rank</dt><dd>—</dd></div>
-<div><dt>IV/HV</dt><dd>0.69</dd></div><div><dt>Expected move</dt><dd>2.1%</dd></div>
-<div><dt>Put/Call OI</dt><dd>0.90</dd></div><div><dt>New OI calls / puts</dt><dd>+$302,940 / +$54,372</dd></div>
-<div><dt>Unusual volume</dt><dd>+$996,436</dd></div><div><dt>OI walls puts / calls</dt><dd>100.0 / 125.0</dd></div>
-<div><dt>Earnings</dt><dd>01/26, in 56 d</dd></div></dl><ul class="why"><li>Uptrend: price above SMA20, 5d +5.4%</li><li>Stronger than the market: +6.1% vs SPY over 20d</li><li>New OI: calls $303K vs puts $54K</li><li>Unusual volume $996K; largest: call 103 12-04 (820 vs OI 0)</li><li>IV/HV 0.69: options are cheap (IV Rank after 19 more days of history)</li></ul></div></details><details class="srow"><summary>
+<div><dt>IV/HV</dt><dd>0.68</dd></div><div><dt>Expected move</dt><dd>4.6%</dd></div>
+<div><dt>Put/Call OI</dt><dd>0.90</dd></div><div><dt>New OI calls / puts</dt><dd>+$414,738 / +$33,954</dd></div>
+<div><dt>Unusual volume</dt><dd>+$1,238,930</dd></div><div><dt>OI walls puts / calls</dt><dd>100.0 / 125.0</dd></div>
+<div><dt>Earnings</dt><dd>01/26, in 56 d</dd></div></dl><ul class="why"><li>Uptrend: price above SMA20, 5d +6.5%</li><li>Stronger than the market: +7.2% vs SPY over 20d</li><li>New OI: calls $415K vs puts $34K</li><li>Unusual volume $1.2M; largest: call 103 12-04 (820 vs OI 0)</li><li>IV/HV 0.68: options are cheap (IV Rank after 19 more days of history)</li></ul></div></details><details class="srow"><summary>
+<b class="tk">DIS</b><span class="arr bull">▲</span>
+<span class="sbar"><i class="bull" style="width:92%"></i></span><b class="sv">92</b>
+<span class="num px">$130.90</span><span class="num chg up">+1.8%</span>
+</summary><div class="sdet"><p class="why1">Consumer · uptrend, stronger than market, +8.8% in 5d</p><dl class="kv3">
+<div><dt>IV30</dt><dd>22%</dd></div><div><dt>IV Rank</dt><dd>—</dd></div>
+<div><dt>IV/HV</dt><dd>0.76</dd></div><div><dt>Expected move</dt><dd>6.4%</dd></div>
+<div><dt>Put/Call OI</dt><dd>0.66</dd></div><div><dt>New OI calls / puts</dt><dd>+$1,091,454 / +$187,444</dd></div>
+<div><dt>Unusual volume</dt><dd>+$402,766</dd></div><div><dt>OI walls puts / calls</dt><dd>100.0 / 150.0</dd></div>
+<div><dt>Earnings</dt><dd>02/01, in 62 d</dd></div></dl><ul class="why"><li>Uptrend: price above SMA20, 5d +8.8%</li><li>Stronger than the market: +17.6% vs SPY over 20d</li><li>New OI: calls $1.1M vs puts $187K</li><li>Unusual volume $403K; largest: call 133 12-18 (835 vs OI 360)</li><li>IV/HV 0.76: options are cheap (IV Rank after 18 more days of history)</li></ul></div></details><details class="srow"><summary>
 <b class="tk">TGT</b><span class="arr bull">▲</span>
-<span class="sbar"><i class="bull" style="width:85%"></i></span><b class="sv">85</b>
-<span class="num px">$170.69</span><span class="num chg dn">−0.2%</span>
+<span class="sbar"><i class="bull" style="width:90%"></i></span><b class="sv">90</b>
+<span class="num px">$171.78</span><span class="num chg up">+0.5%</span>
 </summary><div class="sdet"><p class="why1">Consumer · uptrend, stronger than market</p><dl class="kv3">
 <div><dt>IV30</dt><dd>30%</dd></div><div><dt>IV Rank</dt><dd>—</dd></div>
 <div><dt>IV/HV</dt><dd>0.75</dd></div><div><dt>Expected move</dt><dd>2.5%</dd></div>
-<div><dt>Put/Call OI</dt><dd>1.29</dd></div><div><dt>New OI calls / puts</dt><dd>+$2,070,732 / +$500,516</dd></div>
-<div><dt>Unusual volume</dt><dd>+$39,886,275</dd></div><div><dt>OI walls puts / calls</dt><dd>95.0 / 185.0</dd></div>
-<div><dt>Earnings</dt><dd>03/03, in 92 d</dd></div></dl><ul class="why"><li>Uptrend: price above SMA20, 5d +1.5%</li><li>Stronger than the market: +9.6% vs SPY over 20d</li><li>New OI: calls $2.1M vs puts $501K</li><li>Unusual volume $39.9M; largest: call 85 12-18 (2,860 vs OI 0)</li><li>Yesterday&#x27;s flow stuck as open interest: call 182.5 12-04 (+334 OI)</li><li>IV/HV 0.75: options are cheap (IV Rank after 19 more days of history)</li></ul></div></details><details class="srow"><summary>
+<div><dt>Put/Call OI</dt><dd>1.29</dd></div><div><dt>New OI calls / puts</dt><dd>+$2,181,949 / +$379,408</dd></div>
+<div><dt>Unusual volume</dt><dd>+$40,651,325</dd></div><div><dt>OI walls puts / calls</dt><dd>95.0 / 185.0</dd></div>
+<div><dt>Earnings</dt><dd>03/03, in 92 d</dd></div></dl><ul class="why"><li>Uptrend: price above SMA20, 5d +2.1%</li><li>Stronger than the market: +10.3% vs SPY over 20d</li><li>New OI: calls $2.2M vs puts $379K</li><li>Unusual volume $40.7M; largest: call 85 12-18 (2,860 vs OI 0)</li><li>Yesterday&#x27;s flow stuck as open interest: call 182.5 12-04 (+334 OI)</li><li>IV/HV 0.75: options are cheap (IV Rank after 19 more days of history)</li></ul></div></details><details class="srow"><summary>
+<b class="tk">LRCX</b><span class="arr bear">▼</span>
+<span class="sbar"><i class="bear" style="width:87%"></i></span><b class="sv">87</b>
+<span class="num px">$205.44</span><span class="num chg up">+3.7%</span>
+</summary><div class="sdet"><p class="why1">Semiconductors · downtrend, weaker than market</p><dl class="kv3">
+<div><dt>IV30</dt><dd>65%</dd></div><div><dt>IV Rank</dt><dd>—</dd></div>
+<div><dt>IV/HV</dt><dd>0.56</dd></div><div><dt>Expected move</dt><dd>6.4%</dd></div>
+<div><dt>Put/Call OI</dt><dd>0.88</dd></div><div><dt>New OI calls / puts</dt><dd>+$54,335,538 / +$68,447,076</dd></div>
+<div><dt>Unusual volume</dt><dd>+$16,485,392</dd></div><div><dt>OI walls puts / calls</dt><dd>180.0 / 210.0</dd></div>
+<div><dt>Earnings</dt><dd>01/27, in 57 d</dd></div></dl><ul class="why"><li>Downtrend: price below SMA20, 5d -2.1%</li><li>Weaker than the market: -7.9% vs SPY over 20d</li><li>New OI: calls $54.3M vs puts $68.4M</li><li>Unusual volume $16.5M; largest: put 520 12-18 (516 vs OI 200)</li><li>Yesterday&#x27;s flow stuck as open interest: put 165 12-18 (+2,800 OI)</li><li>IV/HV 0.56: options are cheap (IV Rank after 18 more days of history)</li></ul></div></details><details class="srow"><summary>
 <b class="tk">META<small>★</small></b><span class="arr bull">▲</span>
-<span class="sbar"><i class="bull" style="width:82%"></i></span><b class="sv">82</b>
-<span class="num px">$649.15</span><span class="num chg up">+2.5%</span>
-</summary><div class="sdet"><p class="why1">Internet &amp; platforms · money flowing into calls, stronger than market, +8.6% in 5d</p><dl class="kv3">
-<div><dt>IV30</dt><dd>40%</dd></div><div><dt>IV Rank</dt><dd>—</dd></div>
-<div><dt>IV/HV</dt><dd>0.80</dd></div><div><dt>Expected move</dt><dd>2.1%</dd></div>
-<div><dt>Put/Call OI</dt><dd>0.44</dd></div><div><dt>New OI calls / puts</dt><dd>+$25,409,368 / +$5,029,470</dd></div>
-<div><dt>Unusual volume</dt><dd>+$26,737,130</dd></div><div><dt>OI walls puts / calls</dt><dd>600.0 / 750.0</dd></div>
-<div><dt>Earnings</dt><dd>01/27, in 57 d</dd></div></dl><ul class="why"><li>Uptrend: price above SMA20, 5d +8.6%</li><li>Stronger than the market: +8.8% vs SPY over 20d</li><li>New OI: calls $25.4M vs puts $5.0M</li><li>Unusual volume $26.7M; largest: call 650 12-02 (7,737 vs OI 1,143)</li><li>Yesterday&#x27;s flow stuck as open interest: call 695 12-18 (+2,497 OI)</li><li>IV/HV 0.80: options are cheap (IV Rank after 17 more days of history)</li></ul></div></details><details class="srow"><summary>
-<b class="tk">CMG</b><span class="arr bull">▲</span>
-<span class="sbar"><i class="bull" style="width:79%"></i></span><b class="sv">79</b>
-<span class="num px">$37.87</span><span class="num chg up">+1.7%</span>
-</summary><div class="sdet"><p class="why1">Consumer · uptrend, stronger than market, +4.5% in 5d</p><dl class="kv3">
-<div><dt>IV30</dt><dd>32%</dd></div><div><dt>IV Rank</dt><dd>—</dd></div>
-<div><dt>IV/HV</dt><dd>0.87</dd></div><div><dt>Expected move</dt><dd>2.8%</dd></div>
-<div><dt>Put/Call OI</dt><dd>1.11</dd></div><div><dt>New OI calls / puts</dt><dd>+$422,178 / +$18,397</dd></div>
-<div><dt>Unusual volume</dt><dd>+$6,780</dd></div><div><dt>OI walls puts / calls</dt><dd>25.0 / 40.0</dd></div>
-<div><dt>Earnings</dt><dd>02/09, in 70 d</dd></div></dl><ul class="why"><li>Uptrend: price above SMA20, 5d +4.5%</li><li>Stronger than the market: +16.9% vs SPY over 20d</li><li>New OI: calls $422K vs puts $18K</li><li>Unusual volume $7K; largest: call 53.5 12-18 (678 vs OI 0)</li><li>IV/HV 0.87: options are cheap (IV Rank after 19 more days of history)</li></ul></div></details><details class="srow"><summary>
-<b class="tk">HD</b><span class="arr bull">▲</span>
-<span class="sbar"><i class="bull" style="width:74%"></i></span><b class="sv">74</b>
-<span class="num px">$357.56</span><span class="num chg up">+0.6%</span>
-</summary><div class="sdet"><p class="why1">Consumer · uptrend, stronger than market, +3.3% in 5d</p><dl class="kv3">
-<div><dt>IV30</dt><dd>23%</dd></div><div><dt>IV Rank</dt><dd>—</dd></div>
-<div><dt>IV/HV</dt><dd>0.69</dd></div><div><dt>Expected move</dt><dd>2.4%</dd></div>
-<div><dt>Put/Call OI</dt><dd>0.74</dd></div><div><dt>New OI calls / puts</dt><dd>+$1,107,374 / +$934,450</dd></div>
-<div><dt>Unusual volume</dt><dd>$0</dd></div><div><dt>OI walls puts / calls</dt><dd>320.0 / 400.0</dd></div>
-<div><dt>Earnings</dt><dd>02/23, in 84 d</dd></div></dl><ul class="why"><li>Uptrend: price above SMA20, 5d +3.3%</li><li>Stronger than the market: +6.6% vs SPY over 20d</li><li>New OI: calls $1.1M vs puts $934K</li><li>Yesterday&#x27;s flow stuck as open interest: call 365 12-18 (+1,327 OI)</li><li>IV/HV 0.69: options are cheap (IV Rank after 17 more days of history)</li></ul></div></details><details class="srow"><summary>
-<b class="tk">DIS</b><span class="arr bull">▲</span>
-<span class="sbar"><i class="bull" style="width:73%"></i></span><b class="sv">73</b>
-<span class="num px">$129.81</span><span class="num chg up">+0.9%</span>
-</summary><div class="sdet"><p class="why1">Consumer · uptrend, stronger than market, +7.9% in 5d</p><dl class="kv3">
-<div><dt>IV30</dt><dd>18%</dd></div><div><dt>IV Rank</dt><dd>—</dd></div>
-<div><dt>IV/HV</dt><dd>0.63</dd></div><div><dt>Expected move</dt><dd>2.1%</dd></div>
-<div><dt>Put/Call OI</dt><dd>0.66</dd></div><div><dt>New OI calls / puts</dt><dd>+$738,017 / +$271,404</dd></div>
-<div><dt>Unusual volume</dt><dd>+$2,958</dd></div><div><dt>OI walls puts / calls</dt><dd>100.0 / 150.0</dd></div>
-<div><dt>Earnings</dt><dd>02/01, in 62 d</dd></div></dl><ul class="why"><li>Uptrend: price above SMA20, 5d +7.9%</li><li>Stronger than the market: +16.6% vs SPY over 20d</li><li>New OI: calls $738K vs puts $271K</li><li>Unusual volume $3K; largest: call 136 12-04 (845 vs OI 36)</li><li>IV/HV 0.63: options are cheap (IV Rank after 18 more days of history)</li></ul></div></details><details class="srow"><summary>
+<span class="sbar"><i class="bull" style="width:87%"></i></span><b class="sv">87</b>
+<span class="num px">$650.43</span><span class="num chg up">+2.7%</span>
+</summary><div class="sdet"><p class="why1">Internet &amp; platforms · money flowing into calls, stronger than market, +8.8% in 5d</p><dl class="kv3">
+<div><dt>IV30</dt><dd>39%</dd></div><div><dt>IV Rank</dt><dd>—</dd></div>
+<div><dt>IV/HV</dt><dd>0.80</dd></div><div><dt>Expected move</dt><dd>2.0%</dd></div>
+<div><dt>Put/Call OI</dt><dd>0.44</dd></div><div><dt>New OI calls / puts</dt><dd>+$28,884,174 / +$4,228,900</dd></div>
+<div><dt>Unusual volume</dt><dd>+$62,414,996</dd></div><div><dt>OI walls puts / calls</dt><dd>600.0 / 750.0</dd></div>
+<div><dt>Earnings</dt><dd>01/27, in 57 d</dd></div></dl><ul class="why"><li>Uptrend: price above SMA20, 5d +8.8%</li><li>Stronger than the market: +9.0% vs SPY over 20d</li><li>New OI: calls $28.9M vs puts $4.2M</li><li>Unusual volume $62.4M; largest: call 720 01-15 (12,211 vs OI 4,792)</li><li>Yesterday&#x27;s flow stuck as open interest: call 695 12-18 (+2,497 OI)</li><li>IV/HV 0.80: options are cheap (IV Rank after 17 more days of history)</li></ul></div></details><details class="srow"><summary>
+<b class="tk">SBUX</b><span class="arr bull">▲</span>
+<span class="sbar"><i class="bull" style="width:85%"></i></span><b class="sv">85</b>
+<span class="num px">$109.59</span><span class="num chg up">+0.3%</span>
+</summary><div class="sdet"><p class="why1">Consumer · uptrend, stronger than market, +3.0% in 5d</p><dl class="kv3">
+<div><dt>IV30</dt><dd>27%</dd></div><div><dt>IV Rank</dt><dd>—</dd></div>
+<div><dt>IV/HV</dt><dd>0.76</dd></div><div><dt>Expected move</dt><dd>2.2%</dd></div>
+<div><dt>Put/Call OI</dt><dd>1.08</dd></div><div><dt>New OI calls / puts</dt><dd>+$600,014 / +$363,492</dd></div>
+<div><dt>Unusual volume</dt><dd>+$11,006,450</dd></div><div><dt>OI walls puts / calls</dt><dd>60.0 / 110.0</dd></div>
+<div><dt>Earnings</dt><dd>01/27, in 57 d</dd></div></dl><ul class="why"><li>Uptrend: price above SMA20, 5d +3.0%</li><li>Stronger than the market: +6.8% vs SPY over 20d</li><li>New OI: calls $600K vs puts $363K</li><li>Unusual volume $11.0M; largest: call 60 12-18 (1,180 vs OI 14)</li><li>Yesterday&#x27;s flow stuck as open interest: call 110 12-04 (+1,023 OI)</li><li>IV/HV 0.76: options are cheap (IV Rank after 19 more days of history)</li></ul></div></details><details class="srow"><summary>
 <b class="tk">TSLA<small>★</small></b><span class="arr bull">▲</span>
-<span class="sbar"><i class="bull" style="width:70%"></i></span><b class="sv">70</b>
-<span class="num px">$423.14</span><span class="num chg up">+2.3%</span>
-</summary><div class="sdet"><p class="why1">Autos · uptrend, stronger than market, +9.8% in 5d</p><dl class="kv3">
+<span class="sbar"><i class="bull" style="width:82%"></i></span><b class="sv">82</b>
+<span class="num px">$422.83</span><span class="num chg up">+2.2%</span>
+</summary><div class="sdet"><p class="why1">Autos · uptrend, stronger than market, +9.7% in 5d</p><dl class="kv3">
 <div><dt>IV30</dt><dd>43%</dd></div><div><dt>IV Rank</dt><dd>—</dd></div>
-<div><dt>IV/HV</dt><dd>0.57</dd></div><div><dt>Expected move</dt><dd>2.3%</dd></div>
-<div><dt>Put/Call OI</dt><dd>0.70</dd></div><div><dt>New OI calls / puts</dt><dd>+$62,078,714 / +$15,367,789</dd></div>
-<div><dt>Unusual volume</dt><dd>+$331,082,483</dd></div><div><dt>OI walls puts / calls</dt><dd>140.0 / 960.0</dd></div>
-<div><dt>Earnings</dt><dd>01/27, in 57 d</dd></div></dl><ul class="why"><li>Uptrend: price above SMA20, 5d +9.8%</li><li>Stronger than the market: +6.6% vs SPY over 20d</li><li>New OI: calls $62.1M vs puts $15.4M</li><li>Unusual volume $331.1M; largest: put 640 01-15 (3,542 vs OI 0)</li><li>Yesterday&#x27;s flow stuck as open interest: call 397.5 12-02 (+839 OI)</li><li>IV/HV 0.57: options are cheap (IV Rank after 17 more days of history)</li></ul></div></details><details class="srow"><summary>
-<b class="tk">NVO</b><span class="arr bull">▲</span>
-<span class="sbar"><i class="bull" style="width:68%"></i></span><b class="sv">68</b>
-<span class="num px">$41.29</span><span class="num chg up">+0.4%</span>
-</summary><div class="sdet"><p class="why1">Healthcare · uptrend, stronger than market, +5.5% in 5d</p><dl class="kv3">
-<div><dt>IV30</dt><dd>31%</dd></div><div><dt>IV Rank</dt><dd>—</dd></div>
-<div><dt>IV/HV</dt><dd>0.82</dd></div><div><dt>Expected move</dt><dd>2.8%</dd></div>
-<div><dt>Put/Call OI</dt><dd>0.47</dd></div><div><dt>New OI calls / puts</dt><dd>+$280,214 / +$137,773</dd></div>
-<div><dt>Unusual volume</dt><dd>$0</dd></div><div><dt>OI walls puts / calls</dt><dd>35.0 / 200.0</dd></div>
-<div><dt>Earnings</dt><dd>02/03, in 64 d</dd></div></dl><ul class="why"><li>Uptrend: price above SMA20, 5d +5.5%</li><li>Stronger than the market: +3.9% vs SPY over 20d</li><li>New OI: calls $280K vs puts $138K</li><li>Yesterday&#x27;s flow stuck as open interest: call 44.5 12-04 (+1,858 OI)</li><li>IV/HV 0.82: options are cheap (IV Rank after 18 more days of history)</li></ul></div></details></div></div></section>
+<div><dt>IV/HV</dt><dd>0.56</dd></div><div><dt>Expected move</dt><dd>2.0%</dd></div>
+<div><dt>Put/Call OI</dt><dd>0.70</dd></div><div><dt>New OI calls / puts</dt><dd>+$69,447,853 / +$12,676,936</dd></div>
+<div><dt>Unusual volume</dt><dd>+$461,522,308</dd></div><div><dt>OI walls puts / calls</dt><dd>140.0 / 960.0</dd></div>
+<div><dt>Earnings</dt><dd>01/27, in 57 d</dd></div></dl><ul class="why"><li>Uptrend: price above SMA20, 5d +9.7%</li><li>Stronger than the market: +6.6% vs SPY over 20d</li><li>New OI: calls $69.4M vs puts $12.7M</li><li>Unusual volume $461.5M; largest: put 640 01-15 (3,542 vs OI 0)</li><li>Yesterday&#x27;s flow stuck as open interest: call 397.5 12-02 (+839 OI)</li><li>IV/HV 0.56: options are cheap (IV Rank after 17 more days of history)</li></ul></div></details><details class="srow"><summary>
+<b class="tk">CMG</b><span class="arr bull">▲</span>
+<span class="sbar"><i class="bull" style="width:80%"></i></span><b class="sv">80</b>
+<span class="num px">$38.04</span><span class="num chg up">+2.2%</span>
+</summary><div class="sdet"><p class="why1">Consumer · uptrend, stronger than market, +5.0% in 5d</p><dl class="kv3">
+<div><dt>IV30</dt><dd>33%</dd></div><div><dt>IV Rank</dt><dd>—</dd></div>
+<div><dt>IV/HV</dt><dd>0.90</dd></div><div><dt>Expected move</dt><dd>2.7%</dd></div>
+<div><dt>Put/Call OI</dt><dd>1.11</dd></div><div><dt>New OI calls / puts</dt><dd>+$464,749 / +$15,446</dd></div>
+<div><dt>Unusual volume</dt><dd>+$6,780</dd></div><div><dt>OI walls puts / calls</dt><dd>25.0 / 40.0</dd></div>
+<div><dt>Earnings</dt><dd>02/09, in 70 d</dd></div></dl><ul class="why"><li>Uptrend: price above SMA20, 5d +5.0%</li><li>Stronger than the market: +17.4% vs SPY over 20d</li><li>New OI: calls $465K vs puts $15K</li><li>Unusual volume $7K; largest: call 53.5 12-18 (678 vs OI 0)</li><li>IV/HV 0.90: options are cheap (IV Rank after 19 more days of history)</li></ul></div></details><details class="srow"><summary>
+<b class="tk">AMGN</b><span class="arr bull">▲</span>
+<span class="sbar"><i class="bull" style="width:71%"></i></span><b class="sv">71</b>
+<span class="num px">$471.00</span><span class="num chg up">+1.0%</span>
+</summary><div class="sdet"><p class="why1">Healthcare · uptrend, stronger than market, +4.9% in 5d</p><dl class="kv3">
+<div><dt>IV30</dt><dd>29%</dd></div><div><dt>IV Rank</dt><dd>—</dd></div>
+<div><dt>IV/HV</dt><dd>0.84</dd></div><div><dt>Expected move</dt><dd>2.6%</dd></div>
+<div><dt>Put/Call OI</dt><dd>1.09</dd></div><div><dt>New OI calls / puts</dt><dd>+$666,344 / +$408,222</dd></div>
+<div><dt>Unusual volume</dt><dd>+$26,573,280</dd></div><div><dt>OI walls puts / calls</dt><dd>400.0 / 500.0</dd></div>
+<div><dt>Earnings</dt><dd>02/02, in 63 d</dd></div></dl><ul class="why"><li>Uptrend: price above SMA20, 5d +4.9%</li><li>Stronger than the market: +3.0% vs SPY over 20d</li><li>New OI: calls $666K vs puts $408K</li><li>Unusual volume $26.6M; largest: call 315 12-18 (1,140 vs OI 8)</li><li>IV/HV 0.84: options are cheap (IV Rank after 17 more days of history)</li></ul></div></details></div></div></section>
 <section class="pane" id="opt" hidden><h2>Short · up to 2 weeks</h2><p class="sub">The best idea in each price tier: under $100, $100–200 and $200–500 (only with at least a 40% chance of profit). Price is per contract (100 shares) and is also the maximum loss.</p>
 <div class="cards"><article class="card">
-<header><h3>CMG</h3><span class="tag bull">long</span><span class="sec">Consumer</span>
-<span class="score">strength <b>79</b></span></header>
-<p class="tier">under $100 · ≤2 wks</p><p class="why1">uptrend, stronger than market, +4.5% in 5d</p>
-<p class="trade">Buy call 38, expires 12/04</p>
-<p class="cost">$0.49 per option, $49 per contract. That is the maximum loss.</p>
-<div class="move"><div class="lbl">Move to break even <b>+1.6%</b> · expected move <b>±2.8%</b></div>
-<div class="bar"><i class="em" style="width:100%"></i><i class="be" style="left:58%"></i></div></div>
+<header><h3>UPS</h3><span class="tag bull">long</span><span class="sec">Industrials &amp; defense</span>
+<span class="score">strength <b>95</b></span></header>
+<p class="tier">under $100 · ≤2 wks</p><p class="why1">uptrend, stronger than market, +6.5% in 5d</p>
+<p class="trade">Buy call 116, expires 12/04</p>
+<p class="cost">$0.90 per option, $90 per contract. That is the maximum loss.</p>
+<div class="move"><div class="lbl">Move to break even <b>+1.2%</b> · expected move <b>±2.0%</b></div>
+<div class="bar"><i class="em" style="width:100%"></i><i class="be" style="left:60%"></i></div></div>
 <dl class="kv">
-<div><dt>Stock price</dt><dd>$37.87</dd></div>
-<div><dt>Break-even</dt><dd>$38.49</dd></div>
-<div><dt>Take-profit</dt><dd>$0.98 (+100%)</dd></div>
-<div><dt>Stop</dt><dd>$0.24 (−51%)</dd></div>
-<div><dt>Chance of profit</dt><dd>32%</dd></div>
-<div><dt>Exit</dt><dd>by 12/04</dd></div><div><dt>On the expected move</dt><dd>+93%</dd></div>
+<div><dt>Stock price</dt><dd>$115.53</dd></div>
+<div><dt>Break-even</dt><dd>$116.90</dd></div>
+<div><dt>Take-profit</dt><dd>$1.80 (+100%)</dd></div>
+<div><dt>Stop</dt><dd>$0.45 (−50%)</dd></div>
+<div><dt>Chance of profit</dt><dd>30%</dd></div>
+<div><dt>Exit</dt><dd>by 12/04</dd></div><div><dt>On the expected move</dt><dd>+100%</dd></div>
 </dl>
-<details><summary>All signals</summary><ul class="why"><li>Uptrend: price above SMA20, 5d +4.5%</li><li>Stronger than the market: +16.9% vs SPY over 20d</li><li>New OI: calls $422K vs puts $18K</li><li>Unusual volume $7K; largest: call 53.5 12-18 (678 vs OI 0)</li><li>IV/HV 0.87: options are cheap (IV Rank after 19 more days of history)</li></ul></details>
+<details><summary>All signals</summary><ul class="why"><li>Uptrend: price above SMA20, 5d +6.5%</li><li>Stronger than the market: +7.2% vs SPY over 20d</li><li>New OI: calls $415K vs puts $34K</li><li>Unusual volume $1.2M; largest: call 103 12-04 (820 vs OI 0)</li><li>IV/HV 0.68: options are cheap (IV Rank after 19 more days of history)</li></ul></details>
 </article><article class="card">
-<header><h3>TGT</h3><span class="tag bull">long</span><span class="sec">Consumer</span>
-<span class="score">strength <b>85</b></span></header>
-<p class="tier">$100–200 · ≤2 wks</p><p class="why1">uptrend, stronger than market</p>
-<p class="trade">Buy call 172.5, expires 12/04</p>
-<p class="cost">$1.14 per option, $114 per contract. That is the maximum loss.</p>
-<div class="move"><div class="lbl">Move to break even <b>+1.7%</b> · expected move <b>±2.5%</b></div>
-<div class="bar"><i class="em" style="width:100%"></i><i class="be" style="left:70%"></i></div></div>
+<header><h3>DIS</h3><span class="tag bull">long</span><span class="sec">Consumer</span>
+<span class="score">strength <b>92</b></span></header>
+<p class="tier">$100–200 · ≤2 wks</p><p class="why1">uptrend, stronger than market, +8.8% in 5d</p>
+<p class="trade">Buy call 132, expires 12/11</p>
+<p class="cost">$1.77 per option, $177 per contract. That is the maximum loss.</p>
+<div class="move"><div class="lbl">Move to break even <b>+2.2%</b> · expected move <b>±3.7%</b></div>
+<div class="bar"><i class="em" style="width:100%"></i><i class="be" style="left:60%"></i></div></div>
 <dl class="kv">
-<div><dt>Stock price</dt><dd>$170.69</dd></div>
-<div><dt>Break-even</dt><dd>$173.64</dd></div>
-<div><dt>Take-profit</dt><dd>$2.28 (+100%)</dd></div>
-<div><dt>Stop</dt><dd>$0.57 (−50%)</dd></div>
-<div><dt>Chance of profit</dt><dd>26%</dd></div>
-<div><dt>Exit</dt><dd>by 12/04</dd></div><div><dt>On the expected move</dt><dd>+113%</dd></div>
+<div><dt>Stock price</dt><dd>$130.90</dd></div>
+<div><dt>Break-even</dt><dd>$133.77</dd></div>
+<div><dt>Take-profit</dt><dd>$3.54 (+100%)</dd></div>
+<div><dt>Stop</dt><dd>$0.89 (−50%)</dd></div>
+<div><dt>Chance of profit</dt><dd>30%</dd></div>
+<div><dt>Exit</dt><dd>by 12/11</dd></div><div><dt>On the expected move</dt><dd>+109%</dd></div>
 </dl>
-<details><summary>All signals</summary><ul class="why"><li>Uptrend: price above SMA20, 5d +1.5%</li><li>Stronger than the market: +9.6% vs SPY over 20d</li><li>New OI: calls $2.1M vs puts $501K</li><li>Unusual volume $39.9M; largest: call 85 12-18 (2,860 vs OI 0)</li><li>Yesterday&#x27;s flow stuck as open interest: call 182.5 12-04 (+334 OI)</li><li>IV/HV 0.75: options are cheap (IV Rank after 19 more days of history)</li></ul></details>
+<details><summary>All signals</summary><ul class="why"><li>Uptrend: price above SMA20, 5d +8.8%</li><li>Stronger than the market: +17.6% vs SPY over 20d</li><li>New OI: calls $1.1M vs puts $187K</li><li>Unusual volume $403K; largest: call 133 12-18 (835 vs OI 360)</li><li>IV/HV 0.76: options are cheap (IV Rank after 18 more days of history)</li></ul></details>
 </article></div>
 <h2 style="margin-top:28px">Long · 2–5 weeks</h2>
 <p class="sub">The same signals with 2–5 week expirations: a pricier contract, but less lost to time decay and the spread. The track record counts short and long separately; we compare them after 3 months.</p>
 <div class="cards"><article class="card">
 <header><h3>UPS</h3><span class="tag bull">long</span><span class="sec">Industrials &amp; defense</span>
-<span class="score">strength <b>87</b></span></header>
-<p class="tier">under $100 · 2–5 wks</p><p class="why1">uptrend, stronger than market, +5.4% in 5d</p>
-<p class="trade">Buy call 120, expires 12/31</p>
-<p class="cost">$1.00 per option, $100 per contract. That is the maximum loss.</p>
-<div class="move"><div class="lbl">Move to break even <b>+5.8%</b> · expected move <b>±6.2%</b></div>
-<div class="bar"><i class="em" style="width:100%"></i><i class="be" style="left:93%"></i></div></div>
+<span class="score">strength <b>90</b></span></header>
+<p class="tier">under $100 · 2–5 wks</p><p class="why1">uptrend, stronger than market, +6.5% in 5d</p>
+<p class="trade">Buy call 120, expires 12/18</p>
+<p class="cost">$0.75 per option, $75 per contract. That is the maximum loss.</p>
+<div class="move"><div class="lbl">Move to break even <b>+4.5%</b> · expected move <b>±4.7%</b></div>
+<div class="bar"><i class="em" style="width:100%"></i><i class="be" style="left:97%"></i></div></div>
 <dl class="kv">
-<div><dt>Stock price</dt><dd>$114.37</dd></div>
-<div><dt>Break-even</dt><dd>$121.00</dd></div>
-<div><dt>Take-profit</dt><dd>$2.00 (+100%)</dd></div>
-<div><dt>Stop</dt><dd>$0.50 (−50%)</dd></div>
+<div><dt>Stock price</dt><dd>$115.53</dd></div>
+<div><dt>Break-even</dt><dd>$120.75</dd></div>
+<div><dt>Take-profit</dt><dd>$1.50 (+100%)</dd></div>
+<div><dt>Stop</dt><dd>$0.38 (−49%)</dd></div>
 <div><dt>Chance of profit</dt><dd>18%</dd></div>
-<div><dt>Exit</dt><dd>by 12/31</dd></div><div><dt>On the expected move</dt><dd>+50%</dd></div>
+<div><dt>Exit</dt><dd>by 12/18</dd></div><div><dt>On the expected move</dt><dd>+23%</dd></div>
 </dl>
-<details><summary>All signals</summary><ul class="why"><li>Uptrend: price above SMA20, 5d +5.4%</li><li>Stronger than the market: +6.1% vs SPY over 20d</li><li>New OI: calls $303K vs puts $54K</li><li>Unusual volume $996K; largest: call 103 12-04 (820 vs OI 0)</li><li>IV/HV 0.69: options are cheap (IV Rank after 19 more days of history)</li></ul></details>
+<details><summary>All signals</summary><ul class="why"><li>Uptrend: price above SMA20, 5d +6.5%</li><li>Stronger than the market: +7.2% vs SPY over 20d</li><li>New OI: calls $415K vs puts $34K</li><li>Unusual volume $1.2M; largest: call 103 12-04 (820 vs OI 0)</li><li>IV/HV 0.68: options are cheap (IV Rank after 19 more days of history)</li></ul></details>
 </article><article class="card">
-<header><h3>TGT</h3><span class="tag bull">long</span><span class="sec">Consumer</span>
-<span class="score">strength <b>81</b></span></header>
-<p class="tier">$100–200 · 2–5 wks</p><p class="why1">uptrend, stronger than market</p>
-<p class="trade">Buy call 177.5, expires 12/18</p>
-<p class="cost">$1.83 per option, $183 per contract. That is the maximum loss.</p>
-<div class="move"><div class="lbl">Move to break even <b>+5.1%</b> · expected move <b>±5.4%</b></div>
-<div class="bar"><i class="em" style="width:100%"></i><i class="be" style="left:94%"></i></div></div>
+<header><h3>DIS</h3><span class="tag bull">long</span><span class="sec">Consumer</span>
+<span class="score">strength <b>92</b></span></header>
+<p class="tier">$100–200 · 2–5 wks</p><p class="why1">uptrend, stronger than market, +8.8% in 5d</p>
+<p class="trade">Buy call 133, expires 12/18</p>
+<p class="cost">$1.79 per option, $179 per contract. That is the maximum loss. · repeat: opened 11/27</p>
+<div class="move"><div class="lbl">Move to break even <b>+3.0%</b> · expected move <b>±4.8%</b></div>
+<div class="bar"><i class="em" style="width:100%"></i><i class="be" style="left:62%"></i></div></div>
 <dl class="kv">
-<div><dt>Stock price</dt><dd>$170.69</dd></div>
-<div><dt>Break-even</dt><dd>$179.33</dd></div>
-<div><dt>Take-profit</dt><dd>$3.66 (+100%)</dd></div>
-<div><dt>Stop</dt><dd>$0.92 (−50%)</dd></div>
-<div><dt>Chance of profit</dt><dd>20%</dd></div>
-<div><dt>Exit</dt><dd>by 12/18</dd></div><div><dt>On the expected move</dt><dd>+28%</dd></div>
+<div><dt>Stock price</dt><dd>$130.90</dd></div>
+<div><dt>Break-even</dt><dd>$134.79</dd></div>
+<div><dt>Take-profit</dt><dd>$3.58 (+100%)</dd></div>
+<div><dt>Stop</dt><dd>$0.90 (−50%)</dd></div>
+<div><dt>Chance of profit</dt><dd>28%</dd></div>
+<div><dt>Exit</dt><dd>by 12/18</dd></div><div><dt>On the expected move</dt><dd>+132%</dd></div>
 </dl>
-<details><summary>All signals</summary><ul class="why"><li>Uptrend: price above SMA20, 5d +1.5%</li><li>Stronger than the market: +9.6% vs SPY over 20d</li><li>New OI: calls $2.1M vs puts $501K</li><li>Unusual volume $39.9M; largest: call 85 12-18 (2,860 vs OI 0)</li><li>Yesterday&#x27;s flow stuck as open interest: call 182.5 12-04 (+334 OI)</li><li>IV/HV 0.75: options are cheap (IV Rank after 19 more days of history)</li></ul></details>
+<details><summary>All signals</summary><ul class="why"><li>Uptrend: price above SMA20, 5d +8.8%</li><li>Stronger than the market: +17.6% vs SPY over 20d</li><li>New OI: calls $1.1M vs puts $187K</li><li>Unusual volume $403K; largest: call 133 12-18 (835 vs OI 360)</li><li>IV/HV 0.76: options are cheap (IV Rank after 18 more days of history)</li></ul></details>
 </article></div>
 <h2 style="margin-top:28px">Snap-back · experimental</h2>
 <p class="sub">A call after a crash — against the trend, when the drop has run too far (RSI and the 5-day move well past normal). One idea per expiration mode. A hypothesis: the track record counts these separately.</p>
@@ -264,81 +269,78 @@ th{font-size:12px;color:var(--mut);font-weight:600;white-space:nowrap}
 <div class="cards"><article class="card">
 <header><h3>APP</h3><span class="tag bull">long</span><span class="sec">Software &amp; cloud</span>
 <span class="score">strength <b>100</b></span></header>
-<p class="why1">uptrend, stronger than market, +15.6% in 5d</p>
-<p class="trade">Long at $432.36</p>
+<p class="why1">uptrend, stronger than market, +14.6% in 5d</p>
+<p class="trade">Long at $428.69</p>
 <p class="cost">Hold until 12/15 · repeat: opened 11/27</p>
 <dl class="kv">
-<div><dt>Target</dt><dd class="up">$534.19 (+23.6%)</dd></div>
-<div><dt>Stop</dt><dd class="dn">$381.45 (−11.8%)</dd></div>
+<div><dt>Target</dt><dd class="up">$529.49 (+23.5%)</dd></div>
+<div><dt>Stop</dt><dd class="dn">$378.29 (−11.8%)</dd></div>
 <div><dt>Reward : risk</dt><dd>2.0 : 1</dd></div>
-<div><dt>Expected move</dt><dd>±23.6% in 10 days</dd></div>
+<div><dt>Expected move</dt><dd>±23.5% in 10 days</dd></div>
 </dl>
 <p class="warn">⚠ High volatility (118% a year): target and stop are wider than usual and price can gap through the stop in one day. An option caps the risk more precisely.</p>
-<details><summary>All signals</summary><ul class="why"><li>Uptrend: price above SMA20, 5d +15.6%</li><li>Stronger than the market: +90.7% vs SPY over 20d</li><li>New OI: calls $11.3M vs puts $1.4M</li><li>Unusual volume $2.8M; largest: call 435 12-11 (1,448 vs OI 65)</li><li>Yesterday&#x27;s flow stuck as open interest: call 425 12-04 (+415 OI)</li><li>IV/HV 0.50: options are cheap (IV Rank after 17 more days of history)</li></ul></details>
+<details><summary>All signals</summary><ul class="why"><li>Uptrend: price above SMA20, 5d +14.6%</li><li>Stronger than the market: +89.2% vs SPY over 20d</li><li>New OI: calls $10.1M vs puts $1.3M</li><li>Unusual volume $4.2M; largest: call 435 12-11 (1,481 vs OI 65)</li><li>Yesterday&#x27;s flow stuck as open interest: call 425 12-04 (+415 OI)</li><li>IV/HV 0.51: options are cheap (IV Rank after 17 more days of history)</li></ul></details>
 </article><article class="card">
-<header><h3>LRCX</h3><span class="tag bear">short</span><span class="sec">Semiconductors</span>
-<span class="score">strength <b>90</b></span></header>
-<p class="why1">downtrend, weaker than market</p>
-<p class="trade">Short at $204.36</p>
+<header><h3>UPS</h3><span class="tag bull">long</span><span class="sec">Industrials &amp; defense</span>
+<span class="score">strength <b>94</b></span></header>
+<p class="why1">uptrend, stronger than market, +6.5% in 5d</p>
+<p class="trade">Long at $115.53</p>
 <p class="cost">Hold until 12/15</p>
 <dl class="kv">
-<div><dt>Target</dt><dd class="up">$157.24 (−23.1%)</dd></div>
-<div><dt>Stop</dt><dd class="dn">$227.92 (+11.5%)</dd></div>
+<div><dt>Target</dt><dd class="up">$122.83 (+6.3%)</dd></div>
+<div><dt>Stop</dt><dd class="dn">$111.88 (−3.2%)</dd></div>
+<div><dt>Reward : risk</dt><dd>2.0 : 1</dd></div>
+<div><dt>Expected move</dt><dd>±6.3% in 10 days</dd></div>
+</dl>
+
+<details><summary>All signals</summary><ul class="why"><li>Uptrend: price above SMA20, 5d +6.5%</li><li>Stronger than the market: +7.2% vs SPY over 20d</li><li>New OI: calls $415K vs puts $34K</li><li>Unusual volume $1.2M; largest: call 103 12-04 (820 vs OI 0)</li><li>IV/HV 0.68: options are cheap (IV Rank after 19 more days of history)</li></ul></details>
+</article><article class="card">
+<header><h3>DIS</h3><span class="tag bull">long</span><span class="sec">Consumer</span>
+<span class="score">strength <b>89</b></span></header>
+<p class="why1">uptrend, stronger than market, +8.8% in 5d</p>
+<p class="trade">Long at $130.90</p>
+<p class="cost">Hold until 12/15</p>
+<dl class="kv">
+<div><dt>Target</dt><dd class="up">$138.49 (+5.8%)</dd></div>
+<div><dt>Stop</dt><dd class="dn">$127.10 (−2.9%)</dd></div>
+<div><dt>Reward : risk</dt><dd>2.0 : 1</dd></div>
+<div><dt>Expected move</dt><dd>±5.8% in 10 days</dd></div>
+</dl>
+
+<details><summary>All signals</summary><ul class="why"><li>Uptrend: price above SMA20, 5d +8.8%</li><li>Stronger than the market: +17.6% vs SPY over 20d</li><li>New OI: calls $1.1M vs puts $187K</li><li>Unusual volume $403K; largest: call 133 12-18 (835 vs OI 360)</li><li>IV/HV 0.76: options are cheap (IV Rank after 18 more days of history)</li></ul></details>
+</article><article class="card">
+<header><h3>LRCX</h3><span class="tag bear">short</span><span class="sec">Semiconductors</span>
+<span class="score">strength <b>87</b></span></header>
+<p class="why1">downtrend, weaker than market</p>
+<p class="trade">Short at $205.44</p>
+<p class="cost">Hold until 12/15</p>
+<dl class="kv">
+<div><dt>Target</dt><dd class="up">$157.98 (−23.1%)</dd></div>
+<div><dt>Stop</dt><dd class="dn">$229.17 (+11.6%)</dd></div>
 <div><dt>Reward : risk</dt><dd>2.0 : 1</dd></div>
 <div><dt>Expected move</dt><dd>±23.1% in 10 days</dd></div>
 </dl>
 <p class="warn">⚠ High volatility (116% a year): target and stop are wider than usual and price can gap through the stop in one day. An option caps the risk more precisely.</p>
-<details><summary>All signals</summary><ul class="why"><li>Downtrend: price below SMA20, 5d -2.6%</li><li>Weaker than the market: -8.4% vs SPY over 20d</li><li>New OI: calls $51.1M vs puts $72.9M</li><li>Unusual volume $16.7M; largest: put 520 12-18 (516 vs OI 200)</li><li>Yesterday&#x27;s flow stuck as open interest: put 165 12-18 (+2,800 OI)</li><li>IV/HV 0.58: options are cheap (IV Rank after 18 more days of history)</li></ul></details>
-</article><article class="card">
-<header><h3>UPS</h3><span class="tag bull">long</span><span class="sec">Industrials &amp; defense</span>
-<span class="score">strength <b>89</b></span></header>
-<p class="why1">uptrend, stronger than market, +5.4% in 5d</p>
-<p class="trade">Long at $114.37</p>
-<p class="cost">Hold until 12/15</p>
-<dl class="kv">
-<div><dt>Target</dt><dd class="up">$121.50 (+6.2%)</dd></div>
-<div><dt>Stop</dt><dd class="dn">$110.81 (−3.1%)</dd></div>
-<div><dt>Reward : risk</dt><dd>2.0 : 1</dd></div>
-<div><dt>Expected move</dt><dd>±6.2% in 10 days</dd></div>
-</dl>
-
-<details><summary>All signals</summary><ul class="why"><li>Uptrend: price above SMA20, 5d +5.4%</li><li>Stronger than the market: +6.1% vs SPY over 20d</li><li>New OI: calls $303K vs puts $54K</li><li>Unusual volume $996K; largest: call 103 12-04 (820 vs OI 0)</li><li>IV/HV 0.69: options are cheap (IV Rank after 19 more days of history)</li></ul></details>
+<details><summary>All signals</summary><ul class="why"><li>Downtrend: price below SMA20, 5d -2.1%</li><li>Weaker than the market: -7.9% vs SPY over 20d</li><li>New OI: calls $54.3M vs puts $68.4M</li><li>Unusual volume $16.5M; largest: put 520 12-18 (516 vs OI 200)</li><li>Yesterday&#x27;s flow stuck as open interest: put 165 12-18 (+2,800 OI)</li><li>IV/HV 0.56: options are cheap (IV Rank after 18 more days of history)</li></ul></details>
 </article><article class="card">
 <header><h3>META</h3><span class="tag bull">long</span><span class="sec">Internet &amp; platforms</span>
-<span class="score">strength <b>82</b></span></header>
-<p class="why1">money flowing into calls, stronger than market, +8.6% in 5d</p>
-<p class="trade">Long at $649.15</p>
+<span class="score">strength <b>87</b></span></header>
+<p class="why1">money flowing into calls, stronger than market, +8.8% in 5d</p>
+<p class="trade">Long at $650.43</p>
 <p class="cost">Hold until 12/15 · repeat: opened 11/27</p>
 <dl class="kv">
-<div><dt>Target</dt><dd class="up">$713.20 (+9.9%)</dd></div>
-<div><dt>Stop</dt><dd class="dn">$617.12 (−4.9%)</dd></div>
+<div><dt>Target</dt><dd class="up">$714.77 (+9.9%)</dd></div>
+<div><dt>Stop</dt><dd class="dn">$618.27 (−4.9%)</dd></div>
 <div><dt>Reward : risk</dt><dd>2.0 : 1</dd></div>
 <div><dt>Expected move</dt><dd>±9.9% in 10 days</dd></div>
 </dl>
 
-<details><summary>All signals</summary><ul class="why"><li>Uptrend: price above SMA20, 5d +8.6%</li><li>Stronger than the market: +8.8% vs SPY over 20d</li><li>New OI: calls $25.4M vs puts $5.0M</li><li>Unusual volume $26.7M; largest: call 650 12-02 (7,737 vs OI 1,143)</li><li>Yesterday&#x27;s flow stuck as open interest: call 695 12-18 (+2,497 OI)</li><li>IV/HV 0.80: options are cheap (IV Rank after 17 more days of history)</li></ul></details>
-</article><article class="card">
-<header><h3>TSLA</h3><span class="tag bull">long</span><span class="sec">Autos</span>
-<span class="score">strength <b>70</b></span></header>
-<p class="why1">uptrend, stronger than market, +9.8% in 5d</p>
-<p class="trade">Long at $423.14</p>
-<p class="cost">Hold until 12/15 · repeat: opened 11/27</p>
-<dl class="kv">
-<div><dt>Target</dt><dd class="up">$487.68 (+15.3%)</dd></div>
-<div><dt>Stop</dt><dd class="dn">$390.88 (−7.6%)</dd></div>
-<div><dt>Reward : risk</dt><dd>2.0 : 1</dd></div>
-<div><dt>Expected move</dt><dd>±15.3% in 10 days</dd></div>
-</dl>
-<p class="warn">⚠ High volatility (77% a year): target and stop are wider than usual and price can gap through the stop in one day. An option caps the risk more precisely.</p>
-<details><summary>All signals</summary><ul class="why"><li>Uptrend: price above SMA20, 5d +9.8%</li><li>Stronger than the market: +6.6% vs SPY over 20d</li><li>New OI: calls $62.1M vs puts $15.4M</li><li>Unusual volume $331.1M; largest: put 640 01-15 (3,542 vs OI 0)</li><li>Yesterday&#x27;s flow stuck as open interest: call 397.5 12-02 (+839 OI)</li><li>IV/HV 0.57: options are cheap (IV Rank after 17 more days of history)</li></ul></details>
+<details><summary>All signals</summary><ul class="why"><li>Uptrend: price above SMA20, 5d +8.8%</li><li>Stronger than the market: +9.0% vs SPY over 20d</li><li>New OI: calls $28.9M vs puts $4.2M</li><li>Unusual volume $62.4M; largest: call 720 01-15 (12,211 vs OI 4,792)</li><li>Yesterday&#x27;s flow stuck as open interest: call 695 12-18 (+2,497 OI)</li><li>IV/HV 0.80: options are cheap (IV Rank after 17 more days of history)</li></ul></details>
 </article></div></section>
-<section class="pane" id="jr" hidden><div class='slab'><div class='big'>−$3,839</div><p>result of trades closed in 30 days · 5 closed, 0 winners</p><p>options −$154 (2, 1 contract each) · stocks −$3,686 (3, $10,000 each)</p><p>the same money in SPY over the same days: +$681</p><p>how they closed: stop 5</p><p>11 open, now +$1,217</p></div>
-<div class="two"><div><h2>Open</h2>
-<table class="stack"><thead><tr><th>Date</th><th>Idea</th><th class="num">Now</th><th class="num">Result</th><th>Plan</th></tr></thead><tbody><tr><td>11/25</td><td>Long AMGN at $469.72</td><td class='num'>469.76</td><td class='num up'>+$1 <small>+0.0%</small></td><td class='nw'>by 12/09</td></tr><tr><td>11/25</td><td>Short ORCL at $103.64</td><td class='num'>109.45</td><td class='num dn'>−$561 <small>−5.6%</small></td><td class='nw'>by 12/09</td></tr><tr><td>11/27</td><td>NVO call 41, exp. 12/04 at $0.87</td><td class='num'>0.89</td><td class='num up'>+$2 <small>+1.7%</small></td><td class='nw'>by 12/04</td></tr><tr><td>11/27</td><td>NVO call 42, exp. 12/18 at $1.00</td><td class='num'>1.00</td><td class='num up'>$0 <small>+0.0%</small></td><td class='nw'>by 12/18</td></tr><tr><td>11/27</td><td>DIS call 129, exp. 12/18 at $1.95</td><td class='num'>2.70</td><td class='num up'>+$75 <small>+38.5%</small></td><td class='nw'>by 12/18</td></tr><tr><td>11/27</td><td>Long APP at $394.95</td><td class='num'>432.36</td><td class='num up'>+$947 <small>+9.5%</small></td><td class='nw'>by 12/11</td></tr><tr><td>11/27</td><td>Long TSLA at $397.36</td><td class='num'>423.14</td><td class='num up'>+$649 <small>+6.5%</small></td><td class='nw'>by 12/11</td></tr><tr><td>11/27</td><td>Long META at $626.99</td><td class='num'>649.15</td><td class='num up'>+$353 <small>+3.5%</small></td><td class='nw'>by 12/11</td></tr><tr><td>11/27</td><td>Long AAPL at $358.48</td><td class='num'>350.82</td><td class='num dn'>−$214 <small>−2.1%</small></td><td class='nw'>by 12/11</td></tr><tr><td>11/30</td><td>DIS call 129, exp. 12/04 at $0.99</td><td class='num'>1.52</td><td class='num up'>+$53 <small>+53.0%</small></td><td class='nw'>by 12/04</td></tr><tr><td>11/30</td><td>Long V at $429.49</td><td class='num'>425.72</td><td class='num dn'>−$88 <small>−0.9%</small></td><td class='nw'>by 12/14</td></tr></tbody></table>
-</div><div><h2>Closed</h2>
-<table class="stack"><thead><tr><th>Dates</th><th>Idea</th><th class="num">Exit</th><th>Reason</th><th class="num">Result</th></tr></thead><tbody><tr><td class='nw'>11/30 → 12/01</td><td>HD call 365, exp. 12/04 at $1.37</td><td class='num'>0.67</td><td>stop</td><td class='num dn'>−$70 <small>−51.5%</small></td></tr><tr><td class='nw'>11/27 → 11/30</td><td>AAPL call 365, exp. 12/04 at $1.64</td><td class='num'>0.81</td><td>stop</td><td class='num dn'>−$83 <small>−50.6%</small></td></tr><tr><td class='nw'>11/25 → 11/30</td><td>Short MRVL at $127.66</td><td class='num'>145.58</td><td>stop</td><td class='num dn'>−$1,404 <small>−14.0%</small></td></tr><tr><td class='nw'>11/25 → 11/30</td><td>Short AMAT at $303.56</td><td class='num'>336.54</td><td>stop</td><td class='num dn'>−$1,086 <small>−10.9%</small></td></tr><tr><td class='nw'>11/25 → 11/30</td><td>Short WDC at $268.66</td><td class='num'>300.77</td><td>stop</td><td class='num dn'>−$1,195 <small>−12.0%</small></td></tr></tbody></table>
-<h2 style="margin-top:20px">Which signals work</h2><table><thead><tr><th>Main signal</th><th class="num">Ideas</th><th class="num">Winners</th><th class="num">Result</th></tr></thead><tbody><tr><td>trend</td><td class='num'>5</td><td class='num'>0%</td><td class='num'>−$3,839</td></tr></tbody></table>
-</div></div><p class="note">Dollar result per model position: an option is 1 contract at the idea’s price, a stock is $10,000 per idea. Small print: the change in option premium or in the stock price in the idea’s direction. Ideas close at take-profit, stop or their exit date.</p></section>
+<section class="pane" id="jr" hidden><div class='slab'><div class='big'>Account: $10,000 → $9,648 <small>(−3.5%)</small></div><p>6 closed, 1 winners · last 30 days −$352 (−3.5%)</p><p>options +$17 (+0.2%), 3 at 1 contract · stocks −$369 (−3.7%), 3 at $1,000</p><p>the same account in SPY since 11/25: $10,000 → $10,300 (+3.0%)</p><p>how they closed: stop 5, target 1</p><p>10 open, now +$259 (+2.6%)</p></div>
+<div class='seg' role='tablist'><button type='button' data-j='jo' aria-selected='true'>Open <i>10</i></button><button type='button' data-j='jc' aria-selected='false'>Closed <i>6</i></button></div><div id='jo' class='jpane'><table class='jt'><thead><tr><th>Idea</th><th>Dates</th><th class='num'>Result</th></tr></thead><tbody><tr class='grp'><th colspan='3'><span>Options ≤2 wks · 1 trades</span><span class='dn'>−$19 (−0.2%)</span></th></tr><tr><td>NVO call 41, exp. 12/04 at $0.87</td><td class='nw'>11/27 → by 12/04</td><td class='num dn'><b>−$19</b><small>−22% · now 0.68</small></td></tr></tbody><tbody><tr class='grp'><th colspan='3'><span>Options 2–5 wks · 2 trades</span><span class='up'>+$175 (+1.7%)</span></th></tr><tr><td>NVO call 42, exp. 12/18 at $1.00</td><td class='nw'>11/27 → by 12/18</td><td class='num dn'><b>−$15</b><small>−15% · now 0.85</small></td></tr><tr><td>DIS call 129, exp. 12/18 at $1.95</td><td class='nw'>11/27 → by 12/18</td><td class='num up'><b>+$190</b><small>+97% · now 3.85</small></td></tr></tbody><tbody><tr class='grp'><th colspan='3'><span>Stocks · 7 trades</span><span class='up'>+$103 (+1.0%)</span></th></tr><tr><td>Long V at $429.49</td><td class='nw'>11/30 → by 12/14</td><td class='num dn'><b>−$9</b><small>−1% · now 425.78</small></td></tr><tr><td>Long APP at $394.95</td><td class='nw'>11/27 → by 12/11</td><td class='num up'><b>+$85</b><small>+9% · now 428.69</small></td></tr><tr><td>Long TSLA at $397.36</td><td class='nw'>11/27 → by 12/11</td><td class='num up'><b>+$64</b><small>+6% · now 422.83</small></td></tr><tr><td>Long META at $626.99</td><td class='nw'>11/27 → by 12/11</td><td class='num up'><b>+$37</b><small>+4% · now 650.43</small></td></tr><tr><td>Long AAPL at $358.48</td><td class='nw'>11/27 → by 12/11</td><td class='num dn'><b>−$24</b><small>−2% · now 349.92</small></td></tr><tr><td>Long AMGN at $469.72</td><td class='nw'>11/25 → by 12/09</td><td class='num up'><b>+$3</b><small>+0% · now 471.00</small></td></tr><tr><td>Short ORCL at $103.64</td><td class='nw'>11/25 → by 12/09</td><td class='num dn'><b>−$54</b><small>−5% · now 109.24</small></td></tr></tbody></table></div><div id='jc' class='jpane' hidden><table class='jt'><thead><tr><th>Idea</th><th>Dates</th><th class='num'>Result</th></tr></thead><tbody><tr class='grp'><th colspan='3'><span>Options ≤2 wks · 3 trades</span><span class='up'>+$17 (+0.2%)</span></th></tr><tr><td>HD call 365, exp. 12/04 at $1.37</td><td class='nw'>11/30 → 12/01</td><td class='num dn'><b>−$70</b><small>−51% · stop · exit 0.67</small></td></tr><tr><td>DIS call 129, exp. 12/04 at $0.99</td><td class='nw'>11/30 → 12/01</td><td class='num up'><b>+$170</b><small>+172% · take-profit · exit 2.69</small></td></tr><tr><td>AAPL call 365, exp. 12/04 at $1.64</td><td class='nw'>11/27 → 11/30</td><td class='num dn'><b>−$83</b><small>−51% · stop · exit 0.81</small></td></tr></tbody><tbody><tr class='grp'><th colspan='3'><span>Stocks · 3 trades</span><span class='dn'>−$369 (−3.7%)</span></th></tr><tr><td>Short MRVL at $127.66</td><td class='nw'>11/25 → 11/30</td><td class='num dn'><b>−$140</b><small>−14% · stop · exit 145.58</small></td></tr><tr><td>Short AMAT at $303.56</td><td class='nw'>11/25 → 11/30</td><td class='num dn'><b>−$109</b><small>−11% · stop · exit 336.54</small></td></tr><tr><td>Short WDC at $268.66</td><td class='nw'>11/25 → 11/30</td><td class='num dn'><b>−$120</b><small>−12% · stop · exit 300.77</small></td></tr></tbody></table></div>
+<details class="more" style="margin-top:20px"><summary>Which signals work</summary><table><thead><tr><th>Main signal</th><th class="num">Ideas</th><th class="num">Winners</th><th class="num">Result</th></tr></thead><tbody><tr><td>trend</td><td class='num'>6</td><td class='num'>17%</td><td class='num'>−$352 (−3.5%)</td></tr></tbody></table></details>
+<p class="note">All ideas trade from one model account of $10,000: an option is 1 contract at the idea’s price, a stock is $1,000 per idea. Small print: the change in option premium or in the stock price in the idea’s direction. Ideas close at take-profit, stop or their exit date.</p></section>
 <div class="join"><p><b>The brief in Telegram</b><br>The bot sends it on weekdays at 3:35 pm New York time, plus intraday alerts on strong ideas and a Friday recap. Free; unsubscribe with /stop.</p>
 <a class="sub-btn" href="https://t.me/option_scout_bot?start=en" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21.5 4.3 2.9 11.5c-1.3.5-1.3 1.3-.2 1.6l4.8 1.5 1.8 5.6c.2.6.4.8.9.8.4 0 .6-.2.9-.4l2.3-2.2 4.7 3.5c.9.5 1.5.2 1.7-.8l3.1-14.6c.3-1.3-.5-1.9-1.4-1.6ZM8.6 14.3l9.2-5.8c.4-.3.8-.1.5.2l-7.6 6.9-.3 3.2-1.8-4.5Z"/></svg><span>Subscribe</span></a></div>
 <details class="more legend" style="margin-top:24px"><summary>How to read the brief</summary>
@@ -348,12 +350,15 @@ th{font-size:12px;color:var(--mut);font-weight:600;white-space:nowrap}
 <p><b>What the signals cannot know</b>Rising open interest does not show who bought and who sold. Trust the track record only after 50–100 closed ideas. Analytics, not investment advice.</p>
 </details>
 
-<p class="note">Generated 2026-12-01T16:09+00:00 UTC · yfinance</p></main>
+<p class="note">Generated 2026-12-01T18:34+00:00 UTC · yfinance</p></main>
 <script>{
 const tabs=[...document.querySelectorAll('.tabs button')];
 const show=id=>{for(const b of tabs){const on=b.dataset.t===id;b.setAttribute('aria-selected',on);document.getElementById(b.dataset.t).hidden=!on}};
 for(const b of tabs)b.addEventListener('click',()=>{show(b.dataset.t);history.replaceState(null,'','#'+b.dataset.t)});
 const h=location.hash.slice(1);if(tabs.length)show(tabs.some(b=>b.dataset.t===h)?h:tabs[0].dataset.t);
+for(const s of document.querySelectorAll('.seg button'))s.addEventListener('click',()=>{for(const o of document.querySelectorAll('.seg button')){const on=o===s;o.setAttribute('aria-selected',on);document.getElementById(o.dataset.j).hidden=!on}});
+for(const g of document.querySelectorAll('.jt .grp'))g.addEventListener('click',()=>g.parentElement.classList.toggle('shut'));
+for(const m of document.querySelectorAll('.showall'))m.addEventListener('click',()=>{for(const r of m.previousElementSibling.querySelectorAll('tr.extra'))r.hidden=false;m.remove()});
 for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}
 }
 try{
