@@ -61,7 +61,7 @@ def recent(tickers: list[str], since: dt.date, get=None, log=print) -> list[dict
             log("sec: data.sec.gov reachable, only the ticker map failed")
         except Exception as ex2:
             log(f"sec: data.sec.gov: {str(ex2)[:150]}")
-        return []
+        return None
     out = []
     for t in tickers:
         cik = cmap.get(t.upper().replace(".", "-")) or cmap.get(t.upper())

@@ -437,7 +437,7 @@ def _market_pane(b):
     return (f"{reg}<div class='two'><div><h2>{t('Календарь недели', 'Week ahead')}{rng}</h2><p class='sub'>{wk_sub}</p>{week_html}</div>"
             f"<div><h2>{t('Отчёты по нашему списку', 'Earnings on our list')}</h2><p class='sub'>{t('На 3 недели вперёд. Перед отчётом IV растёт, после — падает.', 'Next 3 weeks. IV rises into earnings and drops after.')}</p>"
             f"{earn or '<p class=empty>' + t('Отчётов в ближайшие 3 недели нет.', 'No earnings in the next 3 weeks.') + '</p>'}"
-            f"{_filings_html(mac.get('filings') or [])}</div></div>")
+            f"{_filings_html(mac.get('filings'))}</div></div>")
 
 
 def _filing_items(f):
@@ -448,6 +448,8 @@ def _filings_html(fs):
     """Official company disclosures (SEC 8-K) on our list over the last few days."""
     head = (f"<h2 style='margin-top:28px'>{t('Раскрытия компаний', 'Company disclosures')}</h2>"
             f"<p class='sub'>{t('Официальные сообщения SEC (8-K) по нашему списку за 4 дня: смена руководства, крупные сделки, инциденты. ❗ — важное.', 'Official SEC filings (8-K) on our list, last 4 days: management changes, big deals, incidents. ❗ = important.')}</p>")
+    if fs is None:
+        return head + f"<p class='empty'>{t('Источник SEC сейчас недоступен.', 'The SEC source is unavailable right now.')}</p>"
     if not fs:
         return head + f"<p class='empty'>{t('Новых раскрытий нет.', 'No new filings.')}</p>"
     rows = "".join(f"<div class='ev'><span class='when'>{E(f['date'][8:10])}.{E(f['date'][5:7])}</span>"

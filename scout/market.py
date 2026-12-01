@@ -221,7 +221,7 @@ def build(provider, as_of: dt.date, rows: list[dict], log=print, all_bars: dict 
         ours = list(dict.fromkeys((cfg or {}).get("watchlist", []) + (cfg or {}).get("universe", {}).get("tickers", [])))
         try:
             filings = sec.recent(ours, as_of - dt.timedelta(days=4), log=log)
-            log(f"sec: {len(filings)} 8-K filings since {as_of - dt.timedelta(days=4)}")
+            log(f"sec: {'unavailable' if filings is None else len(filings)} 8-K filings since {as_of - dt.timedelta(days=4)}")
         except Exception as ex:
             log(f"sec filings failed: {ex}")
     return {"regime": regime(vix, vix_chg, spy["m"]["trend"] if spy else None, breadth), "summary": summ,
