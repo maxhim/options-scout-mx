@@ -8,13 +8,14 @@ Times: New York first, Madrid in brackets (CET in winter, CEST in summer).
 from __future__ import annotations
 
 import datetime as dt
+import re
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import yaml
 
 from . import calendar as nyse
-from . import sectors
+from . import ffcal, sectors
 from .market import importance
 
 NY, MAD = ZoneInfo("America/New_York"), ZoneInfo("Europe/Madrid")
@@ -34,7 +35,7 @@ KINDS = [
     ("ppi", ("ppi", "producer price"), True,
      "Инфляция производителей, опережает CPI. Выше ожиданий → страх, что цены для потребителей тоже вырастут.",
      "Producer inflation, leads CPI. Hotter → fear that consumer prices follow."),
-    ("nfp", ("nonfarm payroll", "non farm payroll", "non-farm payroll", "nfp"), True,
+    ("nfp", ("nonfarm payroll", "non farm payroll", "non-farm payroll", "non-farm employment", "nfp"), True,
      "Число новых рабочих мест — самый сильный ежемесячный отчёт. Сильнее ожиданий → ставки дольше высокие; слабее → ставки на снижение ставки ФРС, но и страх рецессии.",
      "New jobs, the biggest monthly release. Stronger → rates stay high longer; weaker → bets on Fed cuts, but also recession fears."),
     ("unemp", ("unemployment rate",), False,
@@ -46,7 +47,7 @@ KINDS = [
     ("adp", ("adp",), True,
      "Частная оценка занятости за два дня до NFP. Рынок реагирует слабее, но задаёт ожидания на пятницу.",
      "Private payrolls two days before NFP. A smaller reaction, but it sets expectations for Friday."),
-    ("claims", ("jobless claims", "initial claims", "continuing claims", "jobless clm"), False,
+    ("claims", ("jobless claims", "initial claims", "continuing claims", "jobless clm", "unemployment claims"), False,
      "Еженедельные заявки на пособие по безработице. Рост → рынок труда слабеет; резкий скачок пугает рынок.",
      "Weekly jobless claims. A rise → the labor market weakens; a sharp jump scares the market."),
     ("jolts", ("jolts",), True,
@@ -70,7 +71,7 @@ KINDS = [
     ("sentiment", ("consumer sentiment", "consumer confidence", "michigan", "uom"), True,
      "Настроение потребителей и их ожидания инфляции. Важна часть про инфляционные ожидания.",
      "Consumer mood and inflation expectations; the inflation-expectations part matters most."),
-    ("fed_rate", ("interest rate decision", "fed funds", "fomc statement", "fed interest rate"), None,
+    ("fed_rate", ("interest rate decision", "fed funds", "federal funds", "fomc statement", "fomc press", "fed interest rate"), None,
      "Решение ФРС по ставке. Важнее самого решения — тон заявления и прогнозы: рынок может сильно двигаться в обе стороны.",
      "The Fed's rate decision. The tone and projections matter more than the decision; big moves either way."),
     ("fed_minutes", ("fomc minutes", "meeting minutes"), None,
@@ -90,6 +91,10 @@ KINDS = [
 
 # Russian names for the usual Yahoo event titles (first match wins, so specific before general)
 RU_NAMES = [
+    ("adp", "ADP: занятость в частном секторе"), ("non-farm employment", "NFP: новые рабочие места"),
+    ("unemployment claims", "Первичные заявки на пособие"), ("federal funds rate", "Решение ФРС по ставке"),
+    ("fomc statement", "Заявление ФРС"), ("fomc press conference", "Пресс-конференция ФРС"),
+    ("fomc meeting minutes", "Протокол ФРС"), ("factory orders", "Заказы промышленности"),
     ("core pce", "Базовый PCE"), ("pce", "PCE инфляция"), ("core cpi", "Базовый CPI"), ("cpi", "CPI инфляция"),
     ("core ppi", "Базовый PPI"), ("ppi", "PPI цены производителей"),
     ("nonfarm payroll", "NFP: новые рабочие места"), ("non farm payroll", "NFP: новые рабочие места"),
@@ -154,10 +159,24 @@ IMPACT_ORDER = ["fed_rate", "cpi", "nfp", "pce", "ppi", "gdp", "retail", "ism_m"
 
 def kind_of(name: str):
     n = name.lower()
+    if "adp" in n:   # "ADP Non-Farm Employment Change" is not NFP
+        n = "adp"
     for k, pats, hot, ru, en in KINDS:
         if any(p in n for p in pats):
             return k, hot, ru, en
     return None, None, "", ""
+
+
+UNITS_RU = {"K": " тыс.", "M": " млн", "B": " млрд", "T": " трлн"}
+
+
+def shown(e: dict, key: str, lang: str = "ru") -> str | None:
+    """A value as the source wrote it ('198K' -> '198 тыс.', '0.3%'), or the plain number."""
+    txt = (e.get(key + "_txt") or "").strip()
+    if txt:
+        return txt if lang != "ru" else re.sub(r"(\d)\s*([KMBT])\b", lambda m: m.group(1) + UNITS_RU[m.group(2)], txt)
+    v = e.get(key)
+    return None if v is None else f"{v:g}"
 
 
 def reading(e: dict, lang: str = "ru") -> str:
@@ -231,10 +250,16 @@ def build(provider, as_of: dt.date, cfg: dict, log=print, now_ny: dt.datetime | 
     ours = set(cfg.get("universe", {}).get("tickers", [])) | set(cfg.get("watchlist", []))
     errors = []
     try:
-        macro = provider.econ_events(mon, fri + dt.timedelta(days=1))
+        yahoo = provider.econ_events(mon, fri + dt.timedelta(days=1))
     except Exception as ex:
         log(f"week: macro calendar: {ex}")
-        macro, errors = [], errors + ["macro"]
+        yahoo, errors = [], errors + ["macro"]
+    # forecasts come from Forex Factory (Yahoo rarely has them); Yahoo fills in the actual numbers
+    ff = None
+    if cfg.get("calendar", {}).get("forexfactory", True) and type(provider).__name__ != "DemoProvider":
+        ff = ffcal.events(mon, fri, log=log)
+    macro = ffcal.merge(ff, yahoo, kind_of)
+    log(f"week: forex factory {'off' if ff is None else len(ff)} events, yahoo {len(yahoo)}")
     try:
         earn = provider.earnings_calendar(mon, fri)
     except Exception as ex:
@@ -251,7 +276,7 @@ def build(provider, as_of: dt.date, cfg: dict, log=print, now_ny: dt.datetime | 
             t = dt.datetime.fromisoformat(e["time"])
             if t.astimezone(NY).date() != d:
                 continue
-            imp = importance(e["name"])
+            imp = {"High": "high", "Medium": "medium", "Low": "low"}.get(e.get("impact")) or importance(e["name"])
             k, hot, ru, en = kind_of(e["name"])
             if (imp == "low" and not k) or any(p in e["name"].lower() for p in MINOR):
                 continue

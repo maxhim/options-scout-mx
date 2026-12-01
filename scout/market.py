@@ -215,8 +215,17 @@ def build(provider, as_of: dt.date, rows: list[dict], log=print, all_bars: dict 
         wk = week.build(provider, as_of, cfg or {}, log, now if as_of == now.date() else None)
     except Exception as ex:
         log(f"week calendar failed: {ex}")
+    filings = []
+    if (cfg or {}).get("sec", {}).get("enabled", True) and type(provider).__name__ != "DemoProvider":
+        from . import sec
+        ours = list(dict.fromkeys((cfg or {}).get("watchlist", []) + (cfg or {}).get("universe", {}).get("tickers", [])))
+        try:
+            filings = sec.recent(ours, as_of - dt.timedelta(days=4), log=log)
+            log(f"sec: {len(filings)} 8-K filings since {as_of - dt.timedelta(days=4)}")
+        except Exception as ex:
+            log(f"sec filings failed: {ex}")
     return {"regime": regime(vix, vix_chg, spy["m"]["trend"] if spy else None, breadth), "summary": summ,
-            "events": events, "events_error": ev_err, "earnings": earn, "week": wk,
+            "events": events, "events_error": ev_err, "earnings": earn, "week": wk, "filings": filings,
             "index": [{"ticker": r["ticker"], "price": r["m"]["price"], "ret5": r["m"]["ret5"],
                        "trend": r["m"]["trend"], "iv30": r["m"].get("iv30"),
                        "day": r["m"]["price"] / r["m"]["prev_close"] - 1 if r["m"].get("prev_close") else None}

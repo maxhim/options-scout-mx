@@ -629,3 +629,31 @@ def test_brief_has_tomorrow_line(tmp_path):
     txt = report.render_text(b, lang="ru")
     assert "🗓 Завтра (Ср 25.11)" in txt
     assert "Календарь недели" in report.render_html(b)
+
+
+def test_forex_factory_merge_and_sec_filings():
+    from scout import ffcal, sec, week
+    feed = [{"title": "Non-Farm Employment Change", "country": "USD", "date": "2026-12-04T08:30:00-05:00", "impact": "High",
+             "forecast": "90K", "previous": "165K"},
+            {"title": "ADP Non-Farm Employment Change", "country": "USD", "date": "2026-12-02T08:15:00-05:00", "impact": "High",
+             "forecast": "80K", "previous": "86K"},
+            {"title": "German Factory Orders", "country": "EUR", "date": "2026-12-04T02:00:00-05:00", "impact": "Low"}]
+    ff = ffcal.events(dt.date(2026, 11, 30), dt.date(2026, 12, 4), get=lambda url: feed)
+    ffcal._cache.clear()
+    assert [e["name"] for e in ff] == ["ADP Non-Farm Employment Change", "Non-Farm Employment Change"]
+    y = [{"time": "2026-12-04T13:30:00+00:00", "name": "Non-Farm Payrolls", "actual": 120.0, "expected": None, "last": 165.0}]
+    m = ffcal.merge(ff, y, week.kind_of)
+    nfp = m[1]
+    assert nfp["actual"] == 120.0 and week.shown(nfp, "expected") == "90 тыс." and week.shown(nfp, "actual") == "120 тыс."
+    assert "горячее" in week.reading(nfp) and week.kind_of(m[0]["name"])[0] == "adp"   # 120K vs 90K expected
+    assert ffcal.merge(None, y, week.kind_of) == y   # the feed failed: Yahoo as before
+    # SEC: an 8-K with a management change and one with only results
+    tick = {"0": {"cik_str": 1045810, "ticker": "NVDA", "title": "NVIDIA"}}
+    subs = {"filings": {"recent": {"form": ["8-K", "8-K", "10-Q"], "filingDate": ["2026-11-23", "2026-11-19", "2026-11-19"],
+                                   "acceptanceDateTime": ["2026-11-23T16:05:00.000Z"] * 3, "items": ["5.02,9.01", "2.02,9.01", ""],
+                                   "accessionNumber": ["0001045810-26-000090", "0001045810-26-000080", "x"],
+                                   "primaryDocument": ["a.htm", "b.htm", "c.htm"]}}}
+    fs = sec.recent(["NVDA", "ZZZZ"], dt.date(2026, 11, 18), get=lambda url: tick if "company_tickers" in url else subs)
+    assert len(fs) == 1 and fs[0]["items"][0][0] == "5.02" and fs[0]["url"].endswith("/000104581026000090/a.htm")
+    b = {"as_of": "2026-11-24", "macro": {"filings": fs}, "options": [], "stocks": [], "rebounds": []}
+    assert "NVDA</a> — ❗уход или назначение руководителей" in report._tg_filings(b)

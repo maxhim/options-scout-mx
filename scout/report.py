@@ -436,7 +436,37 @@ def _market_pane(b):
     week_html = _week_html(wk) if wk else ev_html
     return (f"{reg}<div class='two'><div><h2>{t('Календарь недели', 'Week ahead')}{rng}</h2><p class='sub'>{wk_sub}</p>{week_html}</div>"
             f"<div><h2>{t('Отчёты по нашему списку', 'Earnings on our list')}</h2><p class='sub'>{t('На 3 недели вперёд. Перед отчётом IV растёт, после — падает.', 'Next 3 weeks. IV rises into earnings and drops after.')}</p>"
-            f"{earn or '<p class=empty>' + t('Отчётов в ближайшие 3 недели нет.', 'No earnings in the next 3 weeks.') + '</p>'}</div></div>")
+            f"{earn or '<p class=empty>' + t('Отчётов в ближайшие 3 недели нет.', 'No earnings in the next 3 weeks.') + '</p>'}"
+            f"{_filings_html(mac.get('filings') or [])}</div></div>")
+
+
+def _filing_items(f):
+    return "; ".join(("❗" if imp else "") + (en if _LANG == "en" else ru) for _, ru, en, imp in f["items"])
+
+
+def _filings_html(fs):
+    """Official company disclosures (SEC 8-K) on our list over the last few days."""
+    head = (f"<h2 style='margin-top:28px'>{t('Раскрытия компаний', 'Company disclosures')}</h2>"
+            f"<p class='sub'>{t('Официальные сообщения SEC (8-K) по нашему списку за 4 дня: смена руководства, крупные сделки, инциденты. ❗ — важное.', 'Official SEC filings (8-K) on our list, last 4 days: management changes, big deals, incidents. ❗ = important.')}</p>")
+    if not fs:
+        return head + f"<p class='empty'>{t('Новых раскрытий нет.', 'No new filings.')}</p>"
+    rows = "".join(f"<div class='ev'><span class='when'>{E(f['date'][8:10])}.{E(f['date'][5:7])}</span>"
+                   f"<span><b>{E(f['ticker'])}</b> {E(_filing_items(f))} · <a href='{E(f['url'])}' target='_blank' rel='noopener'>{t('документ', 'filing')}</a></span></div>"
+                   for f in fs[:15])
+    return head + rows
+
+
+def _tg_filings(b):
+    """Telegram: 8-K filings since the previous session, important ones or on today's ideas."""
+    fs = (b.get("macro") or {}).get("filings") or []
+    as_of = str(b["as_of"])[:10]
+    prev = (_dt.date.fromisoformat(as_of) - _dt.timedelta(days=3 if _dt.date.fromisoformat(as_of).weekday() == 0 else 1)).isoformat()
+    idea = {r["ticker"] for r in (b.get("options") or []) + (b.get("stocks") or []) + (b.get("rebounds") or [])}
+    sel = [f for f in fs if f["date"] >= prev and (any(i[3] for i in f["items"]) or f["ticker"] in idea)]
+    if not sel:
+        return ""
+    return "📄 " + t("Раскрытия SEC", "SEC filings") + ": " + "; ".join(
+        f"<a href='{E(f['url'])}'>{E(f['ticker'])}</a> — {E(_filing_items(f))}" for f in sel[:5])
 
 
 def _summary(sm):
@@ -636,15 +666,18 @@ def _evnum(x):
 
 
 def _macro_line(e, html=True):
+    from .week import shown
+
     bits = []
-    if e.get("expected") is not None:
-        bits.append(f"{t('ожид.', 'exp.')} {_evnum(e['expected'])}")
-    if e.get("last") is not None:
-        bits.append(f"{t('пред.', 'prior')} {_evnum(e['last'])}")
-    if e.get("actual") is not None:
+    for key, ru, en in (("expected", "ожид.", "exp."), ("last", "пред.", "prior")):
+        v = shown(e, key, _LANG)
+        if v:
+            bits.append(f"{t(ru, en)} {E(v)}")
+    act = shown(e, "actual", _LANG)
+    if act:
         rd = e.get("reading_en" if _LANG == "en" else "reading_ru") or ""
-        bits.append((f"<b>{t('факт', 'actual')} {_evnum(e['actual'])}</b>" if html else f"{t('факт', 'actual')} {_evnum(e['actual'])}")
-                    + (f" — {E(rd)}" if rd else ""))
+        a = f"{t('факт', 'actual')} {E(act)}"
+        bits.append((f"<b>{a}</b>" if html else a) + (f" — {E(rd)}" if rd else ""))
     return " · ".join(bits)
 
 
@@ -735,7 +768,12 @@ def render_week(b: dict, lang: str = "ru") -> str | None:
         for e in d["macro"]:
             nm = e["name"] if lang == "en" else e.get("name_ru") or e["name"]
             hm = e["ny"].replace(" ET", "") + " (" + e["mad"].split()[0] + ")"
-            prior = f" {t('пред.', 'prior')} {_evnum(e['last'])}" if e.get("last") is not None and e["imp"] == "high" else ""
+            from .week import shown
+            ex_, pr_, ac_ = shown(e, "expected", lang), shown(e, "last", lang), shown(e, "actual", lang)
+            prior = ""
+            if e["imp"] == "high":
+                prior = (f" {t('факт', 'actual')} {E(ac_)}" if ac_ else "") + (f" {t('ожид.', 'exp.')} {E(ex_)}" if ex_ else "") \
+                    + (f" {t('пред.', 'prior')} {E(pr_)}" if pr_ and not ac_ else "")
             mac.append(f"{'❗' if e['imp'] == 'high' else ''}{E(nm)} {hm}{prior}")
         if mac:
             L.append(f"{t('Макро', 'Macro')}: " + "; ".join(mac))
@@ -839,6 +877,9 @@ def render_text(b: dict, weekly: bool = False, lang: str = "ru") -> str:
                    + (t(f", в плюсе {sum(1 for x in pos if x > 0)}", f", {sum(1 for x in pos if x > 0)} in profit") if pos else ""))
     if res:
         L += ["", f"<b>{t('Итоги', 'Results')}</b>"] + res
+    fl = _tg_filings(b)
+    if fl:
+        L += ["", fl]
     tm = _tomorrow(b)
     if tm:
         L += ["", tm]
