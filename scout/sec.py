@@ -56,6 +56,11 @@ def recent(tickers: list[str], since: dt.date, get=None, log=print) -> list[dict
         cmap = {v["ticker"].upper(): int(v["cik_str"]) for v in get(TICKERS_URL).values()}
     except Exception as ex:
         log(f"sec: ticker map: {str(ex)[:150]}")
+        try:   # diagnostics: is data.sec.gov reachable at all from here?
+            get(SUBMISSIONS_URL.format(cik=1045810))
+            log("sec: data.sec.gov reachable, only the ticker map failed")
+        except Exception as ex2:
+            log(f"sec: data.sec.gov: {str(ex2)[:150]}")
         return []
     out = []
     for t in tickers:
