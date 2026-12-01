@@ -656,4 +656,5 @@ def test_forex_factory_merge_and_sec_filings():
     fs = sec.recent(["NVDA", "ZZZZ"], dt.date(2026, 11, 18), get=lambda url: tick if "company_tickers" in url else subs)
     assert len(fs) == 1 and fs[0]["items"][0][0] == "5.02" and fs[0]["url"].endswith("/000104581026000090/a.htm")
     b = {"as_of": "2026-11-24", "macro": {"filings": fs}, "options": [], "stocks": [], "rebounds": []}
+    report._set("ru")
     assert "NVDA</a> — ❗уход или назначение руководителей" in report._tg_filings(b)

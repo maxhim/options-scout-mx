@@ -10,7 +10,7 @@ import datetime as dt
 import os
 import time
 
-UA = os.environ.get("SEC_USER_AGENT", "Falco Scout falco-scout@users.noreply.github.com")
+UA = os.environ.get("SEC_USER_AGENT") or "FalcoScout maxhim@users.noreply.github.com"
 TICKERS_URL = "https://www.sec.gov/files/company_tickers.json"
 SUBMISSIONS_URL = "https://data.sec.gov/submissions/CIK{cik:010d}.json"
 
@@ -38,7 +38,7 @@ def _getter():
     import requests
 
     s = requests.Session()
-    s.headers.update({"User-Agent": UA, "Accept-Encoding": "gzip, deflate"})
+    s.headers.update({"User-Agent": UA, "Accept-Encoding": "gzip, deflate", "Accept": "application/json"})
 
     def get(url):
         r = s.get(url, timeout=20)
