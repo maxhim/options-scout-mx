@@ -9,12 +9,13 @@ universe:
   min_dollar_volume: 300000000  # средний оборот за 20 дней, $ (300 млн — только по-настоящему ликвидные)
   min_option_oi: 3000           # открытый интерес опционов около денег (±10% от цены), шт.
   deep_scan: 30                 # сколько бумаг получают полный разбор (включая вотчлист)
-  tickers: [AAPL, MSFT, NVDA, AMZN, GOOGL, META, TSLA, AVGO, AMD, NFLX, ORCL, CRM, ADBE, INTC, QCOM, MU, TXN,
-            AMAT, LRCX, KLAC, MRVL, ARM, TSM, SMCI, DELL, IBM, CSCO, ANET, NOW, SNOW, PLTR, CRWD, PANW, ZS, NET,
-            DDOG, SHOP, UBER, ABNB, DASH, COIN, HOOD, MSTR, RDDT, APP, SNDK, WDC, STX, XYZ, PYPL, SOFI, AFRM,
-            JPM, BAC, WFC, C, GS, MS, SCHW, AXP, V, MA, BLK, LLY, UNH, JNJ, PFE, MRK, ABBV, AMGN, GILD, VRTX,
-            ISRG, TMO, NVO, HIMS, WMT, COST, TGT, HD, LOW, NKE, SBUX, MCD, CMG, LULU, DIS, KO, PEP, PG, XOM, CVX,
-            OXY, COP, SLB, BA, CAT, DE, GE, GEV, LMT, RTX, UPS, FDX, BABA, PDD, FSLR, CEG, VST, ENPH, RACE, W]
+  tickers: [AAPL, MSFT, NVDA, AMZN, GOOGL, META, TSLA, AVGO, AMD, NFLX, ORCL, CRM, ADBE, INTC, QCOM, MU, TXN, AMAT,
+            LRCX, KLAC, MRVL, ARM, TSM, DELL, IBM, CSCO, ANET, NOW, SNOW, PLTR, CRWD, PANW, ZS, NET, DDOG, SHOP,
+            UBER, ABNB, DASH, COIN, HOOD, MSTR, RDDT, APP, SNDK, WDC, STX, PYPL, JPM, BAC, WFC, C, GS, MS, SCHW,
+            AXP, V, MA, LLY, UNH, JNJ, MRK, ABBV, AMGN, GILD, ISRG, TMO, WMT, COST, TGT, HD, LOW, NKE, SBUX, MCD,
+            CMG, DIS, KO, PEP, PG, XOM, CVX, OXY, COP, SLB, BA, CAT, GE, GEV, RTX, UPS, BABA, PDD, CEG, VST, ANT,
+            SPCX, GOOG, BE, MRNA, LITE, SKHY, CRWV, NBIS, COHR, ADI, MDT, ACN, VRT, CBRS, NXPI, BKNG, RKLB, APH,
+            VZ, LIN, VLO, GLW, TJX, ALAB]
 
 telegram:
   bot_username: option_scout_bot   # запасной вариант: движок сам спрашивает имя бота у Telegram
