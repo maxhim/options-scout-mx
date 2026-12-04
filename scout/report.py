@@ -165,26 +165,22 @@ def _panic_note(b, html=True):
 
 
 def _analysts(m: dict | None, html: bool = True) -> str:
-    """Analyst rating and target changes over 7 days: context on the card, not part of the score."""
+    """Analyst consensus and its change over a week: context on the card, not part of the score."""
+    from .analysts import rating_word
     m = m or {}
-    bits = []
-    for k, ru, en in (("an_pt_up", "цель ↑", "target ↑"), ("an_pt_down", "цель ↓", "target ↓"),
-                      ("an_up", "рейтинг ↑", "upgrade"), ("an_down", "рейтинг ↓", "downgrade")):
-        if m.get(k):
-            bits.append(f"{t(ru, en)} {m[k]}")
-    if not bits:
+    tp, r = m.get("an_target"), m.get("an_rating")
+    if not tp and not r:
         return ""
-    txt = t("Аналитики за 7 дн.: ", "Analysts, last 7 days: ") + ", ".join(bits)
-    last = m.get("an_last") or {}
-    if last.get("firm"):
-        from .analysts import classify
-        r, p = classify(last)
-        what = []
-        if r and last.get("to"):
-            what.append(f"→ {last['to']}")
-        if p:
-            what.append(t("цель", "target") + f" ${last['pt_prior']:,.0f} → ${last['pt']:,.0f}")
-        txt += t(" · последний: ", " · latest: ") + " ".join([last["firm"]] + what)
+    bits = []
+    if tp:
+        up = f" ({_pct(tp / m['price'] - 1, 0)} {t('к цене', 'vs price')})" if m.get("price") else ""
+        bits.append(t("средняя цель", "mean target") + f" ${tp:,.2f}{up}")
+    if m.get("an_target_chg") is not None and abs(m["an_target_chg"]) >= 0.001:
+        bits.append(t("за неделю", "past week") + f" {_pct(m['an_target_chg'], 1)}")
+    if r:
+        n = f", {m['an_count']} {t('аналит.', 'analysts')}" if m.get("an_count") else ""
+        bits.append(t("консенсус", "consensus") + f" «{rating_word(r, _LANG)}» ({r:.1f}{n})")
+    txt = t("Аналитики: ", "Analysts: ") + " · ".join(bits)
     return f"<p class='an'>{E(txt)}</p>" if html else txt
 
 
@@ -514,8 +510,14 @@ def _tg_filings(b):
     sel = [f for f in fs if f["date"] >= prev and (any(i[3] for i in f["items"]) or f["ticker"] in idea)]
     if not sel:
         return ""
-    return "📄 " + t("Раскрытия SEC", "SEC filings") + ": " + "; ".join(
-        f"<a href='{E(f['url'])}'>{E(f['ticker'])}</a> — {E(_filing_items(f))}" for f in sel[:5])
+    by: dict[str, dict] = {}   # one line per company: several 8-Ks of one ticker merged, items not repeated
+    for f in sel:
+        g = by.setdefault(f["ticker"], {"url": f["url"], "items": []})
+        for it in f["items"]:
+            if it[1] not in [x[1] for x in g["items"]]:
+                g["items"].append(it)
+    lines = [f"• <a href='{E(g['url'])}'>{E(tk)}</a> — {E(_filing_items(g))}" for tk, g in list(by.items())[:5]]
+    return "📄 <b>" + t("Раскрытия SEC", "SEC filings") + "</b>\n" + "\n".join(lines)
 
 
 def _summary(sm):

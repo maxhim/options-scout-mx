@@ -108,6 +108,16 @@ class Store:
         r = self.db.execute("SELECT data FROM metrics WHERE ticker=? AND as_of=?", (ticker, as_of)).fetchone()
         return json.loads(r["data"]) if r else None
 
+    def metrics_before(self, ticker: str, as_of: str) -> dict | None:
+        """The latest stored metrics on or before the date."""
+        r = self.db.execute("SELECT data FROM metrics WHERE ticker=? AND as_of<=? ORDER BY as_of DESC LIMIT 1",
+                            (ticker, as_of)).fetchone()
+        return json.loads(r["data"]) if r else None
+
+    def set_plan(self, rec_id: int, plan: dict):
+        self.db.execute("UPDATE recs SET plan=? WHERE id=?", (json.dumps(plan), rec_id))
+        self.db.commit()
+
     # ---- journal
     def add_rec(self, as_of, ticker, kind, side, score, driver, plan: dict):
         self.db.execute(

@@ -659,6 +659,14 @@ def test_forex_factory_merge_and_sec_filings():
     b = {"as_of": "2026-11-24", "macro": {"filings": fs}, "options": [], "stocks": [], "rebounds": []}
     report._set("ru")
     assert "NVDA</a> — ❗уход или назначение руководителей" in report._tg_filings(b)
+    # two 8-Ks of one company: one line, items not repeated; each company on its own line
+    dis = [{"ticker": "DIS", "date": "2026-11-24", "url": "u1", "items": [("5.02", "уход или назначение руководителей", "x", True)]},
+           {"ticker": "DIS", "date": "2026-11-24", "url": "u2", "items": [("5.02", "уход или назначение руководителей", "x", True),
+                                                                          ("8.01", "другое важное событие", "y", False)]},
+           {"ticker": "AXP", "date": "2026-11-24", "url": "u3", "items": [("5.02", "уход или назначение руководителей", "x", True)]}]
+    tg = report._tg_filings(dict(b, macro={"filings": dis}))
+    assert tg.split("\n")[1:] == ["• <a href='u1'>DIS</a> — ❗уход или назначение руководителей; другое важное событие",
+                                   "• <a href='u3'>AXP</a> — ❗уход или назначение руководителей"]
 
 
 def test_journal_in_dollars():
@@ -760,12 +768,23 @@ def test_analysts_summary_and_card_line():
             {"date": "2026-12-05", "firm": "Future", "action": "down", "to": "Sell", "pt": 100.0, "pt_prior": 150.0}]
     m = analysts.summary(acts, dt.date(2026, 12, 4))
     assert (m["an_pt_down"], m["an_pt_up"], m["an_up"], m["an_down"]) == (2, 0, 1, 0)   # init, too old and future ignored
-    assert m["an_net"] == -1 and m["an_net30"] == -1 and m["an_last"]["firm"] == "Citi"
-    assert abs(m["an_pt_chg"] - ((168 / 199 - 1) + (267 / 328 - 1)) / 2) < 1e-12
+    assert m["an_net"] == -1 and m["an_net30"] == -1
+    # live: Yahoo consensus, change against the value stored a week ago
+    c = analysts.consensus({"an_target": 251.71, "an_rating": 1.9, "an_count": 37}, {"an_target": 262.5, "an_rating": 1.8})
+    assert abs(c["an_target_chg"] - (251.71 / 262.5 - 1)) < 1e-12 and abs(c["an_rating_chg"] - 0.1) < 1e-12
     report._set("ru")
-    line = report._analysts(m, html=False)
-    assert line.startswith("Аналитики за 7 дн.: цель ↓ 2, рейтинг ↑ 1") and "Citi → Buy" in line
-    assert report._analysts({}) == ""
+    line = report._analysts(dict(c, price=153.22), html=False)
+    assert line == "Аналитики: средняя цель $251.71 (+64% к цене) · за неделю −4.1% · консенсус «покупать» (1.9, 37 аналит.)"
+    assert analysts.consensus(None, None)["an_target"] is None and report._analysts({}) == ""
+
+
+def test_regime_backfill(tmp_path):
+    store = Store(tmp_path / "r.db")
+    store.add_rec("2026-11-02", "AAPL", "option", "bull", 60, "trend", {"type": "option", "entry": 1.0, "exp": "2026-11-20"})
+    store.add_rec("2026-11-02", "MSFT", "stock", "bull", 60, "trend", {"type": "stock", "entry": 100.0})
+    pipeline.backfill_regime(store, DemoProvider(dt.date(2026, 11, 20)), CFG, log=lambda *_: None)
+    recs = {r["ticker"]: r for r in store.open_recs()}
+    assert recs["AAPL"]["plan"]["regime"] in ("panic", "calm") and "regime" not in recs["MSFT"]["plan"]
 
 
 def test_analyst_backtest_has_no_lookahead(tmp_path):

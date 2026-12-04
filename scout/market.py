@@ -162,12 +162,12 @@ def panic_state(provider, as_of: dt.date, cfg: dict, log=print) -> dict:
     vix_lim, dd_lim = rc.get("panic_vix", 25), rc.get("panic_drawdown", -0.07)
     vix = dd = None
     try:
-        vb = [b for b in provider.history("^VIX", 10) if b["date"] <= as_of.isoformat()]
+        vb = [b for b in provider.history("^VIX", 60) if b["date"] <= as_of.isoformat()]
         vix = vb[-1]["close"] if vb else None
     except Exception as ex:
         log(f"panic: VIX: {ex}")
     try:
-        sb = [b for b in provider.history("^GSPC", 90) if b["date"] <= as_of.isoformat()][-63:]
+        sb = [b for b in provider.history("^GSPC", 150) if b["date"] <= as_of.isoformat()][-63:]
         dd = sb[-1]["close"] / max(b["close"] for b in sb) - 1 if sb else None
     except Exception as ex:
         log(f"panic: S&P 500: {ex}")

@@ -1,7 +1,9 @@
 """Analyst rating and price-target changes: one classification for the daily engine and the backtest.
 
-Observed only: the card shows them and the metrics table records them every day, but they do not change
-the score. The backtest (`python -m scout backtest --analysts`) and the journal decide if they earn a weight.
+Observed only, they do not change the score.
+- Today: Yahoo's consensus (mean price target, mean rating) is stored every day; the card shows it with its
+  change over a week. Yahoo's list of single rating changes lags by weeks, so it is not used live.
+- History: the single changes feed the backtest (`python -m scout backtest --analysts`).
 
 An action is {"date": "YYYY-MM-DD" (New York), "firm", "action" (up/down/main/init/reit),
 "from", "to", "pt" (new target or None), "pt_prior" (previous target or None)}.
@@ -61,3 +63,28 @@ def daily_net(actions: list[dict]) -> dict[str, int]:
         if r or p:
             out[a["date"]] = out.get(a["date"], 0) + r + p
     return out
+
+
+def consensus(now: dict | None, week_ago: dict | None) -> dict:
+    """Today's consensus and its change against the stored value about a week ago (the engine keeps it daily)."""
+    out = {"an_target": None, "an_rating": None, "an_count": None, "an_target_chg": None, "an_rating_chg": None}
+    if not now:
+        return out
+    out.update({k: now.get(k) for k in ("an_target", "an_rating", "an_count")})
+    if week_ago:
+        a, b = week_ago.get("an_target"), out["an_target"]
+        if a and b:
+            out["an_target_chg"] = b / a - 1
+        a, b = week_ago.get("an_rating"), out["an_rating"]
+        if a and b:
+            out["an_rating_chg"] = b - a
+    return out
+
+
+def rating_word(r: float | None, lang: str = "ru") -> str:
+    if r is None:
+        return ""
+    ru = ["сильно покупать", "покупать", "держать", "продавать", "сильно продавать"]
+    en = ["strong buy", "buy", "hold", "sell", "strong sell"]
+    i = 0 if r <= 1.5 else 1 if r <= 2.5 else 2 if r <= 3.5 else 3 if r <= 4.5 else 4
+    return (ru if lang == "ru" else en)[i]

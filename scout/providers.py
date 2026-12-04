@@ -52,8 +52,13 @@ class Provider:
         return None
 
     def analyst_actions(self, ticker: str) -> list[dict]:
-        """Rating and price-target changes, oldest first (see analysts.py for the fields)."""
+        """Rating and price-target changes, oldest first (see analysts.py for the fields).
+        Yahoo's history lags by weeks: good for the backtest, not for today's card."""
         return []
+
+    def analyst_consensus(self, ticker: str) -> dict | None:
+        """Today's consensus: {"an_target": mean price target, "an_rating": 1 strong buy .. 5 sell, "an_count"}."""
+        return None
 
     def history_many(self, tickers: list[str], days: int = 300, period: str | None = None) -> dict[str, list[dict]]:
         """Daily bars for many tickers. Default: one call per ticker; sources may batch."""
@@ -367,6 +372,14 @@ class YFinanceProvider(Provider):
         return {"short_float": float(sf) if sf is not None else None,
                 "days_to_cover": float(dtc) if dtc is not None else None,
                 "short_date": str(info.get("dateShortInterest") or "")}
+
+    def analyst_consensus(self, ticker):
+        info = self._retry(lambda: self._tk(ticker).info, tries=2) or {}
+        tp, rm, n = info.get("targetMeanPrice"), info.get("recommendationMean"), info.get("numberOfAnalystOpinions")
+        if not tp and not rm:
+            return None
+        return {"an_target": float(tp) if tp else None, "an_rating": float(rm) if rm else None,
+                "an_count": int(n) if n else None}
 
     def analyst_actions(self, ticker):
         from zoneinfo import ZoneInfo

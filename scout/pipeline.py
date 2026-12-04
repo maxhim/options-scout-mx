@@ -15,9 +15,25 @@ def _dte(e, as_of):
     return (D.fromisoformat(e) - as_of).days
 
 
+def backfill_regime(store, provider, cfg: dict, log=print):
+    """Options opened before the regime was recorded (Nov 25-28, 2026) get it from VIX and the S&P 500 on their entry day.
+    If the data can't be fetched now, the next run tries again."""
+    seen = {}
+    for rec in store.open_recs() + store.closed_recs():
+        if rec["kind"] == "stock" or rec["plan"].get("regime"):
+            continue
+        d = rec["as_of"]
+        if d not in seen:
+            seen[d] = market_tab.panic_state(provider, D.fromisoformat(d), cfg, log)
+        st = seen[d]
+        if st["vix"] is None and st["dd"] is None:
+            continue
+        store.set_plan(rec["id"], dict(rec["plan"], regime="panic" if st["panic"] else "calm"))
+        log(f"regime backfilled: {rec['ticker']} {rec['kind']} {d} -> {'panic' if st['panic'] else 'calm'}")
+
+
 def run(as_of: D, provider, store, cfg: dict, log=print, record: bool = True) -> dict:
     iso = as_of.isoformat()
-    an_seen = [0, 0]   # tickers asked / with analyst history: Yahoo can answer empty when it throttles
     scan_max = cfg["signals"]["scan_dte_max"]
     open_exps: dict[str, set] = {}
     for rec in store.open_recs():
@@ -28,6 +44,7 @@ def run(as_of: D, provider, store, cfg: dict, log=print, record: bool = True) ->
     market = cfg.get("market", [])
     modes = list(cfg["options"].get("modes") or {"short": None})
     panic = market_tab.panic_state(provider, as_of, cfg, log)
+    backfill_regime(store, provider, cfg, log)
     if panic["panic"]:
         log(f"PANIC regime: VIX {panic['vix']}, S&P from 3-month high {panic['dd']}: bearish trend ideas are off")
     uni = cfg.get("universe", {})
@@ -97,14 +114,8 @@ def run(as_of: D, provider, store, cfg: dict, log=print, record: bool = True) ->
                 except Exception as ex:
                     log(f"{t}: short interest: {ex}")
                 try:
-                    acts = provider.analyst_actions(t)
-                    an_seen[0] += 1
-                    an_seen[1] += bool(acts)
-                    if acts:
-                        an_seen.append(acts[-1]["date"])
-                        if t in ("NVDA", "FSLR", "BABA"):
-                            log(f"{t}: analysts last 3: {acts[-3:]}")
-                    m.update(analysts.summary(acts, as_of))
+                    m.update(analysts.consensus(provider.analyst_consensus(t),
+                                                store.metrics_before(t, (as_of - dt.timedelta(days=7)).isoformat())))
                 except Exception as ex:
                     log(f"{t}: analysts: {type(ex).__name__}: {ex}")
             m["rs20"] = (m["ret20"] - spy_r20) if (m.get("ret20") is not None and spy_r20 is not None and t != "SPY") else None
@@ -152,7 +163,6 @@ def run(as_of: D, provider, store, cfg: dict, log=print, record: bool = True) ->
             log(f"{t}: ERROR {ex}")
             log(traceback.format_exc(limit=2))
 
-    log(f"analysts: {an_seen[1]} of {an_seen[0]} tickers have rating history, latest {max(an_seen[2:], default='-')}")
     closed_today = journal.evaluate(store, as_of, bars_today, chains_today)
 
     oc = cfg["output"]
