@@ -100,6 +100,10 @@ def run(as_of: D, provider, store, cfg: dict, log=print, record: bool = True) ->
                     acts = provider.analyst_actions(t)
                     an_seen[0] += 1
                     an_seen[1] += bool(acts)
+                    if acts:
+                        an_seen.append(acts[-1]["date"])
+                        if t in ("NVDA", "FSLR", "BABA"):
+                            log(f"{t}: analysts last 3: {acts[-3:]}")
                     m.update(analysts.summary(acts, as_of))
                 except Exception as ex:
                     log(f"{t}: analysts: {type(ex).__name__}: {ex}")
@@ -148,7 +152,7 @@ def run(as_of: D, provider, store, cfg: dict, log=print, record: bool = True) ->
             log(f"{t}: ERROR {ex}")
             log(traceback.format_exc(limit=2))
 
-    log(f"analysts: {an_seen[1]} of {an_seen[0]} tickers have rating history")
+    log(f"analysts: {an_seen[1]} of {an_seen[0]} tickers have rating history, latest {max(an_seen[2:], default='-')}")
     closed_today = journal.evaluate(store, as_of, bars_today, chains_today)
 
     oc = cfg["output"]
