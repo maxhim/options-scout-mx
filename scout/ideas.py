@@ -5,6 +5,7 @@ import datetime as dt
 import math
 
 from .mathx import clip, mid, prob_above
+from .signals import move_vol
 
 D = dt.date
 NAMES = {"trend": "тренд", "flow": "новый OI", "unusual": "необычный объём", "confirmed": "подтверждённый поток",
@@ -19,12 +20,12 @@ def exhaustion(m: dict, sign: int, cfg: dict) -> dict | None:
     """Is the idea chasing a move that already ran too far? Shorts after a crash, longs after a spike.
 
     Too far = RSI beyond the threshold, or the 5-day move bigger than `weeks` expected weekly moves
-    (expected weekly move from the higher of IV30 and HV20)."""
+    (expected weekly move from IV30, or HV60 without options)."""
     ex = cfg.get("signals", {}).get("exhaustion", {})
     rsi = m.get("rsi14") or 50
     r5 = m.get("ret5") or 0
-    vols = [v for v in (m.get("iv30"), m.get("hv20")) if v]
-    em_w = max(vols) * math.sqrt(5 / 252) if vols else None
+    v = move_vol(m)
+    em_w = v * math.sqrt(5 / 252) if v else None
     k = ex.get("weeks", 2.0)
     lo, hi = ex.get("rsi_low", 30), ex.get("rsi_high", 70)
     if sign < 0 and (rsi < lo or (em_w and r5 < -k * em_w)):
@@ -323,15 +324,14 @@ def add_trading_days(d: D, n: int) -> D:
 def build_stock(m: dict, sc: dict, cfg: dict, as_of: D) -> dict | None:
     """One-share idea. Target = expected move over the holding period; stop = the larger of 1 ATR
     (daily noise) and target / reward_risk.
-    Volatility = max(IV30, HV20): when a stock actually moves more than options price in, the target
-    and the stop both widen with it instead of the idea being dropped. If daily noise still forces
+    Volatility = IV30 (what options price in), or HV60 without options: HV20 is skipped, one event day
+    inflates it for a month (NVDA, Dec 2026: HV20 127% vs IV 62% gave a −25% target). If daily noise still forces
     a stop wider than target / min_reward_risk, the idea stays but is marked high-volatility."""
     st = cfg["stocks"]
     atr, s = m.get("atr14"), m["price"]
-    vols = [v for v in (m.get("iv30"), m.get("hv20")) if v]
-    if not atr or not vols:
+    vol = move_vol(m)
+    if not atr or not vol:
         return None
-    vol = max(vols)
     sgn = 1 if sc["side"] == "bull" else -1
     hold = st["max_hold_days"]
     move = s * vol * math.sqrt(hold / 252) * st.get("target_sigma", 1.0)

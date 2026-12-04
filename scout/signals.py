@@ -4,7 +4,7 @@ from __future__ import annotations
 import datetime as dt
 import math
 
-from .mathx import clip, mid
+from .mathx import bs_delta, clip, mid
 
 D = dt.date
 
@@ -27,10 +27,38 @@ def _rsi(closes, n=14):
     return 100 - 100 / (1 + rs)
 
 
+def _hv(rets: list[float]) -> float | None:
+    if len(rets) <= 2:
+        return None
+    mu = sum(rets) / len(rets)
+    return (sum((r - mu) ** 2 for r in rets) / (len(rets) - 1)) ** 0.5 * math.sqrt(252)
+
+
+def move_vol(m: dict) -> float | None:
+    """Volatility for targets and stops: what options price in (IV30); without options, 60-day realized.
+    HV20 is not used: one event day (a CEO ousted and reinstated) inflates it for a month."""
+    return m.get("iv30") or m.get("hv60") or m.get("hv20")
+
+
+DEEP_ITM = 0.85
+
+
+def deep_itm(r: dict, s: float, as_of: D) -> bool:
+    """|delta| above 0.85: the price is mostly intrinsic value; such volume is usually rolls,
+    dividend or box trades, not a bet on direction."""
+    t = max((D.fromisoformat(r["exp"]) - as_of).days, 1) / 365
+    iv = r.get("iv") or 0.5
+    try:
+        return abs(bs_delta(r["type"], s, r["strike"], t, iv)) > DEEP_ITM
+    except (ValueError, ZeroDivisionError):
+        return False
+
+
 def price_stats(bars: list[dict]) -> dict:
     c = [b["close"] for b in bars]
     rets = [math.log(b / a) for a, b in zip(c[-21:-1], c[-20:])] if len(c) > 21 else []
-    hv20 = (sum((r - sum(rets) / len(rets)) ** 2 for r in rets) / (len(rets) - 1)) ** 0.5 * math.sqrt(252) if len(rets) > 2 else None
+    hv20 = _hv(rets)
+    hv60 = _hv([math.log(b / a) for a, b in zip(c[-61:-1], c[-60:])]) if len(c) > 61 else None
     trs = []
     for p, b in zip(bars[-15:-1], bars[-14:]):
         trs.append(max(b["high"] - b["low"], abs(b["high"] - p["close"]), abs(b["low"] - p["close"])))
@@ -41,6 +69,7 @@ def price_stats(bars: list[dict]) -> dict:
         "price": c[-1],
         "prev_close": c[-2] if len(c) > 1 else c[-1],
         "hv20": hv20,
+        "hv60": hv60,
         "atr14": sum(trs) / len(trs) if trs else None,
         "sma20": _sma(c, 20),
         "sma50": _sma(c, 50),
@@ -154,9 +183,12 @@ def compute(ticker: str, as_of: D, bars: list[dict], chains: dict[str, list[dict
     def bias(c, p, floor):
         return (c - p) / (c + p) if c + p >= floor else 0.0
 
+    # directional flow ignores deep in-the-money contracts (|delta| > 0.85)
+    flow_rows = [r for r in rows if not deep_itm(r, s, as_of)]
+
     # ---- unusual volume today (volume > OI)
     unusual = []
-    for r in rows:
+    for r in flow_rows:
         if r["volume"] >= sc["unusual_min_volume"] and r["volume"] >= sc["unusual_vol_oi"] * max(r["oi"], 1):
             prem = r["volume"] * mid(r["bid"], r["ask"], r["last"]) * 100
             unusual.append({"symbol": r["symbol"], "type": r["type"], "strike": r["strike"], "exp": r["exp"],
@@ -173,7 +205,7 @@ def compute(ticker: str, as_of: D, bars: list[dict], chains: dict[str, list[dict
     nc = npt = cc = cp = 0.0
     confirmed = []
     if prev:
-        for r in rows:
+        for r in flow_rows:
             p = prev.get(r["symbol"])
             if not p:
                 continue

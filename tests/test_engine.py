@@ -158,10 +158,11 @@ def test_telegram_html_and_alert(tmp_path):
 
 def test_high_vol_stock_kept_with_warning():
     as_of = dt.date(2026, 11, 24)
-    # IV prices in 70%, but the stock really moves ~150% a year with a $9.5 daily range
+    # IV prices in 70%, the last 20 days moved ~150% a year with a $9.5 daily range:
+    # the target follows IV, the stop still respects daily noise (1 ATR), the idea is flagged
     m = {"price": 78.0, "atr14": 9.5, "iv30": 0.7, "hv20": 1.5}
     p = ideas.build_stock(m, {"side": "bear"}, CFG, as_of)
-    assert p and p["high_vol"] and p["vol"] == 1.5
+    assert p and p["high_vol"] and p["vol"] == 0.7 and abs(p["stop"] - 87.5) < 1e-9
     assert p["rr"] >= 1.0 and 50 < p["target"] < 78
 
 
@@ -695,3 +696,55 @@ def test_journal_grouped_tables():
     assert "Открытые <i>0</i>" in h and "Закрытые <i>12</i>" in h and "Нет открытых идей." in h
     assert "Акции · 6 шт." in h and "Опционы до 2 нед. · 6 шт." in h and "−$60 (−0.6%)" in h
     assert h.count("class='extra' hidden") == 2 and "Показать все (12)" in h
+
+
+def test_event_jump_does_not_blow_up_stock_target():
+    """NVDA, Dec 2026: two ±30% days in a month made HV20 127% and the target −25%; options priced ~62%."""
+    import datetime as dt
+    import math
+    import yaml
+    from scout import ideas, signals
+    closes = [100 * (1.003 if i % 2 else 0.997) ** i for i in range(80)]
+    closes[-12] = closes[-13] * 0.72          # ousted
+    for i in range(-11, 0):
+        closes[i] = closes[i - 1] * (1.30 if i == -8 else 0.99)   # reinstated, then drifting down
+    bars = [{"close": c, "high": c * 1.01, "low": c * 0.99} for c in closes]
+    m = signals.price_stats(bars)
+    assert m["hv20"] > 1.0 and m["hv60"] < m["hv20"]
+    cfg = yaml.safe_load(open("config.yaml"))
+    m["iv30"] = 0.62
+    plan = ideas.build_stock(m, {"side": "bear"}, cfg, dt.date(2026, 12, 4))
+    assert abs(plan["target_pct"] - 0.62 * math.sqrt(10 / 252)) < 1e-9      # ~12%, not ~25%
+    m["iv30"] = None                                                          # no options: 60-day realized
+    assert signals.move_vol(m) == m["hv60"]
+
+
+def test_deep_itm_ignored_in_flow():
+    import datetime as dt
+    from scout import signals
+    as_of = dt.date(2026, 12, 4)
+    put230 = {"type": "put", "strike": 230.0, "exp": "2026-12-18", "iv": 0.6}
+    atm = {"type": "put", "strike": 137.0, "exp": "2026-12-18", "iv": 0.6}
+    assert signals.deep_itm(put230, 137.42, as_of) and not signals.deep_itm(atm, 137.42, as_of)
+
+
+def test_telegram_retries_and_never_raises(monkeypatch):
+    import requests
+    from scout import notify
+    calls = []
+
+    class Ok:
+        ok, status_code = True, 200
+
+    def flaky(*a, **k):
+        calls.append(1)
+        if len(calls) < 3:
+            raise requests.exceptions.ConnectionError("Connection reset by peer")
+        return Ok()
+    monkeypatch.setattr(requests, "post", flaky)
+    assert notify._post("t", "1", "hi", waits=(0, 0, 0)) and len(calls) == 3
+
+    def down(*a, **k):
+        raise requests.exceptions.ConnectionError("down")
+    monkeypatch.setattr(requests, "post", down)
+    assert notify._post("t", "1", "hi", waits=(0, 0)) is False

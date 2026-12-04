@@ -23,13 +23,31 @@ def _fit(text: str) -> str:
     return "\n".join(out)
 
 
-def _post(token, chat, text):
+RETRY_WAIT = (2, 5, 10)
+
+
+def _post(token, chat, text, waits=RETRY_WAIT):
+    """Send one message. Network errors and Telegram 5xx/429 are retried; never raises,
+    so one failed chat can't stop the run before the journal and the site are saved."""
     import requests
 
-    r = requests.post(f"https://api.telegram.org/bot{token}/sendMessage",
-                      json={"chat_id": chat, "text": _fit(text), "parse_mode": "HTML",
-                            "disable_web_page_preview": True}, timeout=20)
-    return r.ok
+    for i in range(len(waits) + 1):
+        try:
+            r = requests.post(f"https://api.telegram.org/bot{token}/sendMessage",
+                              json={"chat_id": chat, "text": _fit(text), "parse_mode": "HTML",
+                                    "disable_web_page_preview": True}, timeout=20)
+            if r.ok:
+                return True
+            if r.status_code < 500 and r.status_code != 429:  # blocked bot, bad chat: retrying won't help
+                print(f"telegram {chat}: HTTP {r.status_code}")
+                return False
+            err = f"HTTP {r.status_code}"
+        except requests.RequestException as e:
+            err = type(e).__name__
+        if i < len(waits):
+            time.sleep(waits[i])
+    print(f"telegram {chat}: not delivered ({err})")
+    return False
 
 
 def with_link(text: str, url: str | None, lang: str = "ru") -> str:
@@ -65,4 +83,8 @@ def broadcast(texts: dict[str, str], recipients: dict[str, str]) -> int:
             continue
         sent += bool(_post(token, chat, with_link(text, site_url(lang), lang)))
         time.sleep(0.05)  # well under Telegram's 30 messages/second
+    if recipients and not sent:
+        owner = os.environ.get("TELEGRAM_CHAT_ID")
+        if owner:
+            _post(token, owner, "⚠️ Рассылка не доставлена: Telegram недоступен. Журнал и сайт сохранены.")
     return sent
