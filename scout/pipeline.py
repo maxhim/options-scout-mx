@@ -17,6 +17,7 @@ def _dte(e, as_of):
 
 def run(as_of: D, provider, store, cfg: dict, log=print, record: bool = True) -> dict:
     iso = as_of.isoformat()
+    an_seen = [0, 0]   # tickers asked / with analyst history: Yahoo can answer empty when it throttles
     scan_max = cfg["signals"]["scan_dte_max"]
     open_exps: dict[str, set] = {}
     for rec in store.open_recs():
@@ -96,9 +97,12 @@ def run(as_of: D, provider, store, cfg: dict, log=print, record: bool = True) ->
                 except Exception as ex:
                     log(f"{t}: short interest: {ex}")
                 try:
-                    m.update(analysts.summary(provider.analyst_actions(t), as_of))
+                    acts = provider.analyst_actions(t)
+                    an_seen[0] += 1
+                    an_seen[1] += bool(acts)
+                    m.update(analysts.summary(acts, as_of))
                 except Exception as ex:
-                    log(f"{t}: analysts: {ex}")
+                    log(f"{t}: analysts: {type(ex).__name__}: {ex}")
             m["rs20"] = (m["ret20"] - spy_r20) if (m.get("ret20") is not None and spy_r20 is not None and t != "SPY") else None
             if split:
                 m["split"] = split
@@ -144,6 +148,7 @@ def run(as_of: D, provider, store, cfg: dict, log=print, record: bool = True) ->
             log(f"{t}: ERROR {ex}")
             log(traceback.format_exc(limit=2))
 
+    log(f"analysts: {an_seen[1]} of {an_seen[0]} tickers have rating history")
     closed_today = journal.evaluate(store, as_of, bars_today, chains_today)
 
     oc = cfg["output"]
