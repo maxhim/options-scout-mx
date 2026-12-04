@@ -164,6 +164,30 @@ def _panic_note(b, html=True):
     return f"<p class='note panic'>⚠️ {E(txt)}</p>" if html else f"⚠️ <i>{E(txt)}</i>"
 
 
+def _analysts(m: dict | None, html: bool = True) -> str:
+    """Analyst rating and target changes over 7 days: context on the card, not part of the score."""
+    m = m or {}
+    bits = []
+    for k, ru, en in (("an_pt_up", "цель ↑", "target ↑"), ("an_pt_down", "цель ↓", "target ↓"),
+                      ("an_up", "рейтинг ↑", "upgrade"), ("an_down", "рейтинг ↓", "downgrade")):
+        if m.get(k):
+            bits.append(f"{t(ru, en)} {m[k]}")
+    if not bits:
+        return ""
+    txt = t("Аналитики за 7 дн.: ", "Analysts, last 7 days: ") + ", ".join(bits)
+    last = m.get("an_last") or {}
+    if last.get("firm"):
+        from .analysts import classify
+        r, p = classify(last)
+        what = []
+        if r and last.get("to"):
+            what.append(f"→ {last['to']}")
+        if p:
+            what.append(t("цель", "target") + f" ${last['pt_prior']:,.0f} → ${last['pt']:,.0f}")
+        txt += t(" · последний: ", " · latest: ") + " ".join([last["firm"]] + what)
+    return f"<p class='an'>{E(txt)}</p>" if html else txt
+
+
 def _option_card(r, as_of):
     p, s, m = r["option"], r["s"], r["m"]
     em_w = min(100, p["em_pct"] / max(p["em_pct"], p["req_move_pct"], 1e-9) * 100)
@@ -179,7 +203,7 @@ def _option_card(r, as_of):
     return f"""<article class="card">
 <header><h3>{E(r['ticker'])}</h3><span class="tag {s['side']}">{_side(s['side'])}</span>{f'<span class="sec">{E(_sec(r))}</span>' if _sec(r) else ''}
 <span class="score">{t('сила', 'strength')} <b>{r['option_score']:.0f}</b></span></header>
-{f'<p class="tier">{E(_tier(r))}</p>' if _tier(r) else ''}<p class="why1">{E(_why(r))}</p>
+{f'<p class="tier">{E(_tier(r))}</p>' if _tier(r) else ''}<p class="why1">{E(_why(r))}</p>{_analysts(r.get('m'))}
 <p class="trade">{E(what)}, {t('экспирация', 'expires')} {_exp(p['exp'])}</p>
 <p class="cost">${p['entry']:.2f} {t('за опцион', 'per option')}, ${p['cost_usd']:,.0f} {t('за контракт. Это максимальный убыток.', 'per contract. That is the maximum loss.')}{(' · ' + E(since)) if since else ''}</p>
 <div class="move"><div class="lbl">{t('Нужно до безубытка', 'Move to break even')} <b>{_pct(_be(p))}</b> · {t('ожидаемое движение', 'expected move')} <b>±{_pct(p['em_pct'], sign=False)}</b></div>
@@ -206,7 +230,7 @@ def _stock_card(r, as_of):
     return f"""<article class="card">
 <header><h3>{E(r['ticker'])}</h3><span class="tag {s['side']}">{_side(s['side'])}</span>{f'<span class="sec">{E(_sec(r))}</span>' if _sec(r) else ''}
 <span class="score">{t('сила', 'strength')} <b>{s['stock_score']:.0f}</b></span></header>
-<p class="why1">{E(_why(r))}</p>
+<p class="why1">{E(_why(r))}</p>{_analysts(r.get('m'))}
 <p class="trade">{t('Покупка', 'Long') if bull else t('Шорт', 'Short')} {t('от', 'at')} ${p['entry']:,.2f}</p>
 <p class="cost">{t('Держать до', 'Hold until')} {_date(p['exit_by'])}{(' · ' + E(since)) if since else ''}</p>
 <dl class="kv">
@@ -359,6 +383,7 @@ th{font-size:12px;color:var(--mut);font-weight:600;white-space:nowrap}
 .jt .grp th{cursor:pointer;text-align:start;background:#141a33;padding:8px 10px;font-weight:600}.jt .grp th span+span{float:inline-end}.jt .grp th::before{content:"▾ ";opacity:.6}
 .jt .shut .grp th::before{content:"▸ "}.jt .shut tr:not(.grp){display:none}.showall{margin-top:8px;background:none;border:1px solid var(--line);color:inherit;border-radius:8px;padding:6px 12px;cursor:pointer;font:inherit}
 @media (max-width:640px){.jt td,.jt th{padding:6px 4px;font-size:13px}.jt td.nw{white-space:normal;width:5.5em}.jt td small{white-space:normal;max-width:9em;margin-inline-start:auto}}
+.card .an{margin:-4px 0 8px;font-size:13px;color:var(--mut)}
 .slab{background:linear-gradient(135deg,#2a3577,#1a2350);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:18px}.slab .big{font-size:30px;line-height:1.15}.slab .big small{font-size:.6em;opacity:.8}.slab p{margin:4px 0 0;color:#c9d0e3}
 .reg{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:18px}.reg h3{font-size:22px}.reg p{margin:6px 0 0}
 .idx{display:flex;gap:18px;flex-wrap:wrap;margin-top:10px;font-size:14px}

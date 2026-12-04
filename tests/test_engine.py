@@ -748,3 +748,39 @@ def test_telegram_retries_and_never_raises(monkeypatch):
         raise requests.exceptions.ConnectionError("down")
     monkeypatch.setattr(requests, "post", down)
     assert notify._post("t", "1", "hi", waits=(0, 0)) is False
+
+
+def test_analysts_summary_and_card_line():
+    from scout import analysts
+    acts = [{"date": "2026-11-01", "firm": "Old", "action": "down", "to": "Hold", "pt": None, "pt_prior": None},
+            {"date": "2026-11-30", "firm": "Jefferies", "action": "main", "to": "Hold", "pt": 168.0, "pt_prior": 199.0},
+            {"date": "2026-12-02", "firm": "Mizuho", "action": "main", "to": "Outperform", "pt": 267.0, "pt_prior": 328.0},
+            {"date": "2026-12-03", "firm": "Citi", "action": "up", "to": "Buy", "pt": 180.0, "pt_prior": 180.0},
+            {"date": "2026-12-03", "firm": "New", "action": "init", "to": "Buy", "pt": 200.0, "pt_prior": None},
+            {"date": "2026-12-05", "firm": "Future", "action": "down", "to": "Sell", "pt": 100.0, "pt_prior": 150.0}]
+    m = analysts.summary(acts, dt.date(2026, 12, 4))
+    assert (m["an_pt_down"], m["an_pt_up"], m["an_up"], m["an_down"]) == (2, 0, 1, 0)   # init, too old and future ignored
+    assert m["an_net"] == -1 and m["an_net30"] == -1 and m["an_last"]["firm"] == "Citi"
+    assert abs(m["an_pt_chg"] - ((168 / 199 - 1) + (267 / 328 - 1)) / 2) < 1e-12
+    report._set("ru")
+    line = report._analysts(m, html=False)
+    assert line.startswith("Аналитики за 7 дн.: цель ↓ 2, рейтинг ↑ 1") and "Citi → Buy" in line
+    assert report._analysts({}) == ""
+
+
+def test_analyst_backtest_has_no_lookahead(tmp_path):
+    from scout import backtest
+    pv = DemoProvider(dt.date(2026, 11, 20))
+    tk = CFG["universe"]["tickers"][:12] + ["SPY", "QQQ", "^GSPC", "^VIX"]
+    bars = pv.history_many(tk, 300)
+    p = backtest.panel(bars)
+    days = sorted(p["date"].unique())
+    d = days[100]
+    t0 = tk[0]
+    acts = {t0: [{"date": d, "firm": "X", "action": "down", "pt": 90.0, "pt_prior": 100.0}]}   # -2 on day d
+    an = backtest.analyst_series(p, acts)
+    s = p.assign(an=an)[p["ticker"] == t0].set_index("date")["an"]
+    assert s[d] == 0 and s[days[101]] == -2 and s[days[105]] == -2 and s[days[106]] == 0   # known only after day d
+    out = backtest.run_analysts(bars, acts, tmp_path, log=lambda *_: None, holds=(5,))
+    sigs = {r["signal"] for r in out["Сигналы · 5 дн. (опцион 7 к.д.)"]}
+    assert "analysts cut (net <= -2), short" in sigs and (tmp_path / "analysts.md").exists()

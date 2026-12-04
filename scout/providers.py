@@ -51,6 +51,10 @@ class Provider:
         Exchanges publish it twice a month, so it lags."""
         return None
 
+    def analyst_actions(self, ticker: str) -> list[dict]:
+        """Rating and price-target changes, oldest first (see analysts.py for the fields)."""
+        return []
+
     def history_many(self, tickers: list[str], days: int = 300, period: str | None = None) -> dict[str, list[dict]]:
         """Daily bars for many tickers. Default: one call per ticker; sources may batch."""
         out = {}
@@ -363,6 +367,29 @@ class YFinanceProvider(Provider):
         return {"short_float": float(sf) if sf is not None else None,
                 "days_to_cover": float(dtc) if dtc is not None else None,
                 "short_date": str(info.get("dateShortInterest") or "")}
+
+    def analyst_actions(self, ticker):
+        from zoneinfo import ZoneInfo
+
+        df = self._retry(lambda: self._tk(ticker).upgrades_downgrades, tries=2)
+        if df is None or len(df) == 0:
+            return []
+        ny = ZoneInfo("America/New_York")
+
+        def num(v):
+            try:
+                v = float(v)
+                return v if v > 0 else None
+            except (TypeError, ValueError):
+                return None
+        out = []
+        for ts, r in df.iterrows():
+            ts = ts.tz_localize("UTC") if ts.tzinfo is None else ts
+            out.append({"date": ts.tz_convert(ny).date().isoformat(), "firm": str(r.get("Firm") or ""),
+                        "action": str(r.get("Action") or ""), "from": str(r.get("FromGrade") or ""),
+                        "to": str(r.get("ToGrade") or ""), "pt": num(r.get("currentPriceTarget")),
+                        "pt_prior": num(r.get("priorPriceTarget"))})
+        return sorted(out, key=lambda a: a["date"])
 
     def earnings_date(self, ticker):
         try:

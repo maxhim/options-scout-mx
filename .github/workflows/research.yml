@@ -6,9 +6,9 @@ on:
   workflow_dispatch:
     inputs:
       task:
-        description: "backtest: проверка сигналов на истории"
+        description: "backtest: ценовые сигналы на истории · analysts: импульс пересмотров аналитиков"
         type: choice
-        options: [backtest]
+        options: [backtest, analysts]
         default: backtest
       period:
         description: "глубина истории (Yahoo: 5y, 7y, 10y, max)"
@@ -35,7 +35,7 @@ jobs:
         env:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-        run: python -m scout backtest --period "${{ inputs.period }}"
+        run: python -m scout backtest --period "${{ inputs.period }}" ${{ inputs.task == 'analysts' && '--analysts' || '' }}
       - name: Save results
         run: |
           git config user.name "scout-bot"

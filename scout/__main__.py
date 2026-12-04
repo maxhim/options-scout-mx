@@ -148,6 +148,7 @@ def main():
     bt.add_argument("--out", default=str(ROOT / "research" / "backtest"))
     bt.add_argument("--config")
     bt.add_argument("--notify", action="store_true")
+    bt.add_argument("--analysts", action="store_true", help="analyst revision momentum instead of the price signals")
     c = sub.add_parser("calendar", help="the week calendar to Telegram (Monday 9:00 Madrid)")
     c.add_argument("--provider", default=os.environ.get("SCOUT_PROVIDER", "yfinance"))
     c.add_argument("--db", default=str(ROOT / "data" / "scout.db"))
@@ -207,10 +208,21 @@ def main():
         tickers = list(dict.fromkeys(cfg["universe"]["tickers"] + cfg.get("watchlist", [])))
         bars = prov.history_many(tickers + ["SPY", "QQQ", "^GSPC", "^VIX"], 100_000, period=a.period)
         out = Path(a.out) / dt.date.today().isoformat()
-        backtest.run(bars, out)
-        print((out / "summary.md").read_text(encoding="utf-8"))
+        if a.analysts:
+            acts = {}
+            for t in tickers:
+                try:
+                    acts[t] = prov.analyst_actions(t)
+                except Exception as ex:
+                    print(f"{t}: analysts: {ex}")
+            backtest.run_analysts(bars, acts, out)
+            name = "analysts.md"
+        else:
+            backtest.run(bars, out)
+            name = "summary.md"
+        print((out / name).read_text(encoding="utf-8"))
         if a.notify:
-            notify.telegram(f"🧪 Бэктест готов: {out.relative_to(ROOT)}/summary.md")
+            notify.telegram(f"🧪 Бэктест готов: {out.relative_to(ROOT)}/{name}")
         return
 
     if a.cmd == "run":

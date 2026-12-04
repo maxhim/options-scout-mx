@@ -4,7 +4,7 @@ from __future__ import annotations
 import datetime as dt
 import traceback
 
-from . import ideas, journal, sectors, signals
+from . import analysts, ideas, journal, sectors, signals
 from . import market as market_tab
 from .mathx import mid
 
@@ -95,6 +95,10 @@ def run(as_of: D, provider, store, cfg: dict, log=print, record: bool = True) ->
                     m.update(provider.short_interest(t) or {})
                 except Exception as ex:
                     log(f"{t}: short interest: {ex}")
+                try:
+                    m.update(analysts.summary(provider.analyst_actions(t), as_of))
+                except Exception as ex:
+                    log(f"{t}: analysts: {ex}")
             m["rs20"] = (m["ret20"] - spy_r20) if (m.get("ret20") is not None and spy_r20 is not None and t != "SPY") else None
             if split:
                 m["split"] = split

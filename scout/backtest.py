@@ -295,3 +295,105 @@ def run(bars: dict[str, list[dict]], out: Path, log=print, holds=(5, 10, 20)) ->
     pd.concat(trades_all, ignore_index=True)[keep].to_csv(out / "trades.csv", index=False, float_format="%.5f")
     (out / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, default=str, indent=1), encoding="utf-8")
     return summary
+
+
+# ---------------------------------------------------------------- analysts: does revision momentum add anything?
+
+def analyst_series(p: pd.DataFrame, actions: dict[str, list[dict]], window: int = 5) -> pd.Series:
+    """Net analyst changes (ratings + targets) over the last `window` trading days, known before day t's close.
+    An action dated on day t is not counted on day t: it may have come after the close. A weekend action
+    counts from the next trading day."""
+    from . import analysts
+
+    days = pd.Index(sorted(p["date"].unique()))
+    out = {}
+    for tk, acts in actions.items():
+        daily = analysts.daily_net(acts)
+        if not daily:
+            continue
+        s = pd.Series(0.0, index=days)
+        for d, n in daily.items():
+            i = days.searchsorted(d)            # the action's day, or the next trading day
+            if i < len(days):
+                s.iloc[i] += n
+        out[tk] = s.rolling(window, min_periods=1).sum().shift(1)
+    if not out:
+        return pd.Series(np.nan, index=p.index)
+    wide = pd.DataFrame(out)
+    st = wide.stack(future_stack=True)
+    st.index.names = ["date", "ticker"]
+    return pd.Series(p.set_index(["date", "ticker"]).index.map(st.to_dict()), index=p.index).astype(float)
+
+
+def analyst_events(p: pd.DataFrame) -> pd.DataFrame:
+    """Analyst momentum alone, and as a filter on the trend ideas the brief already gives."""
+    an = p["an"].fillna(0)
+    ex_bear = (p["rsi"] < 30) | (p["ret5"] < -2 * p["em5"])
+    ex_bull = (p["rsi"] > 70) | (p["ret5"] > 2 * p["em5"])
+    t_long = (p["trend"] >= 0.6) & (p["rs20"] > 0.02) & ~ex_bull
+    t_short = (p["trend"] <= -0.6) & (p["rs20"] < -0.02) & ~ex_bear
+    covered = p["covered"]
+    rows = []
+    for name, mask, side in [
+        ("baseline: any covered stock, long", covered, 1),
+        ("analysts raise (net >= +2), long", covered & (an >= 2), 1),
+        ("analysts raise (net +1), long", covered & (an == 1), 1),
+        ("analysts cut (net <= -2), short", covered & (an <= -2), -1),
+        ("analysts cut (net -1), short", covered & (an == -1), -1),
+        ("trend long, analysts raising", covered & t_long & (an >= 1), 1),
+        ("trend long, analysts quiet", covered & t_long & (an == 0), 1),
+        ("trend long, analysts cutting", covered & t_long & (an <= -1), 1),
+        ("trend short, analysts cutting", covered & t_short & (an <= -1), -1),
+        ("trend short, analysts quiet", covered & t_short & (an == 0), -1),
+        ("trend short, analysts raising", covered & t_short & (an >= 1), -1),
+    ]:
+        e = p[mask].copy()
+        e["signal"], e["side"] = name, side
+        rows.append(e)
+    e = pd.concat(rows, ignore_index=True)
+    e["ret"] = e["side"] * e["fwd"]
+    e["excess"] = e["side"] * (e["fwd"] - e["spy_fwd"])
+    e["vs_univ"] = e["side"] * (e["fwd"] - e["univ_fwd"])
+    e["opt"] = np.maximum(0.0, e["ret"]) / e["prem"] - 1
+    return e
+
+
+def run_analysts(bars: dict[str, list[dict]], actions: dict[str, list[dict]], out: Path, log=print,
+                 holds=(5, 10, 20)) -> dict:
+    from . import analysts
+
+    out.mkdir(parents=True, exist_ok=True)
+    # what Yahoo has: changes per year, and how many carry a price target
+    cov = []
+    for tk, acts in actions.items():
+        for a in acts:
+            r, t = analysts.classify(a)
+            cov.append({"year": a["date"][:4], "ticker": tk, "rating": r != 0, "target": t != 0, "any": bool(r or t)})
+    cov = pd.DataFrame(cov)
+    first = {tk: acts[0]["date"] for tk, acts in actions.items() if acts}
+    md = [f"# Бэктест: импульс пересмотров аналитиков · {dt.date.today()}\n",
+          f"Пересмотры Yahoo по {len(first)} тикерам из {len(actions)}. Сигнал — чистое число изменений "
+          "(повышение рейтинга или цели +1, понижение −1) за 5 торговых дней до дня входа; действие в день входа "
+          "не учитывается (могло выйти после закрытия). Вход по закрытию. «vs list» — против средней бумаги списка. "
+          "Сравнивать строки между собой; |t| > 2 — заметно.\n"]
+    if len(cov):
+        y = cov.groupby("year").agg(tickers=("ticker", "nunique"), rating=("rating", "sum"), target=("target", "sum"))
+        md.append("\n## Что есть в истории Yahoo (изменения по годам)\n\n" + _md(y.reset_index()))
+    summary = {}
+    for hold in holds:
+        p = regimes(panel(bars, hold))
+        p["an"] = analyst_series(p, actions)
+        # covered = Yahoo has history for the ticker by that date
+        p["covered"] = p["date"] >= p["ticker"].map(first).fillna("9999")
+        e = analyst_events(p)
+        log(f"analysts hold {hold}: {int(p['covered'].sum())} covered ticker-days, {len(e)} events")
+        h = f"{hold} дн. (опцион {OPT_DAYS.get(hold)} к.д.)"
+        sections = {f"Сигналы · {h}": stats(e, ["signal"], hold),
+                    f"Сигналы по периодам (до/после {IS_END}) · {h}": stats(e, ["signal", "period"], hold),
+                    f"Сигналы: паника против спокойного рынка · {h}": stats(e, ["signal", "panic"], hold)}
+        for k, v in sections.items():
+            md.append(f"\n## {k}\n\n" + _md(v))
+        summary.update({k: v.to_dict(orient="records") for k, v in sections.items()})
+    (out / "analysts.md").write_text("".join(md), encoding="utf-8")
+    (out / "analysts.json").write_text(json.dumps(summary, ensure_ascii=False, default=str, indent=1), encoding="utf-8")
+    return summary
