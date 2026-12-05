@@ -1,10 +1,12 @@
-numpy>=1.26
-pyyaml>=6.0
-requests>=2.31
+# Exact versions: a new release of any of these runs with the workflow's secrets, so updates are deliberate
+# (Dependabot alerts flag security fixes; bump the version here, run the tests, then push).
+numpy==2.5.5
+pyyaml==6.0.4
+requests==2.34.2
 # yfinance: default free data source (unofficial Yahoo data)
-yfinance>=0.2.50
+yfinance==1.8.0
 # subscriber list is stored encrypted in the public repo
-cryptography>=42
+cryptography==51.0.1
 # NYSE holidays and early closes
-pandas_market_calendars>=4.4
-pandas>=2.0
+pandas_market_calendars==5.7.0
+pandas==3.1.2

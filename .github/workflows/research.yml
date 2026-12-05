@@ -11,7 +11,9 @@ on:
         options: [backtest, analysts]
         default: backtest
       period:
-        description: "глубина истории (Yahoo: 5y, 7y, 10y, max)"
+        description: "глубина истории"
+        type: choice
+        options: ["5y", "7y", "10y", "max"]
         default: "7y"
 
 permissions:
@@ -32,15 +34,23 @@ jobs:
           python-version: "3.12"
       - run: pip install -r requirements.txt
       - name: Run
+        # inputs go through the environment, never into the command text: no shell injection
         env:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-        run: python -m scout backtest --period "${{ inputs.period }}" ${{ inputs.task == 'analysts' && '--analysts' || '' }}
+          PERIOD: ${{ inputs.period }}
+          TASK: ${{ inputs.task }}
+        run: |
+          case "$PERIOD" in 5y|7y|10y|max) ;; *) echo "bad period"; exit 1;; esac
+          if [ "$TASK" = analysts ]; then python -m scout backtest --period "$PERIOD" --analysts
+          else python -m scout backtest --period "$PERIOD"; fi
       - name: Save results
+        env:
+          TASK: ${{ inputs.task }}
         run: |
           git config user.name "scout-bot"
           git config user.email "scout-bot@users.noreply.github.com"
           git add research/
-          git commit -m "research: ${{ inputs.task }} $(date -u +%F-%H%M)" || echo "nothing to commit"
+          git commit -m "research: ${TASK} $(date -u +%F-%H%M)" || echo "nothing to commit"
           git pull --rebase -q || true
           git push

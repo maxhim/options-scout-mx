@@ -1,12 +1,12 @@
 """Telegram subscribers without a server.
 
-On every scheduled run the engine pulls new bot messages (getUpdates), applies /start and /stop,
+The 5-minute poll (poll.yml, python -m scout poll) pulls new bot messages (getUpdates), applies /start and /stop,
 answers them, and stores the list in data/subscribers.enc, encrypted with a key derived from
-TELEGRAM_TOKEN, so the public repo never exposes who is subscribed.
-The owner (TELEGRAM_CHAT_ID) always receives everything, in Russian.
+TELEGRAM_TOKEN, so the public repo never exposes who is subscribed. Kept per user: chat id, name, language,
+and the /check count of the day; /stop deletes all of it.
+The owner (TELEGRAM_CHAT_ID) always receives everything, in the language of his own /start (Russian by default).
 
-Limitation: replies to /start arrive at the next run (up to a few hours), not instantly;
-instant replies would need an always-on webhook.
+Limitation: replies arrive within 5 minutes, not instantly; instant replies would need an always-on webhook.
 """
 from __future__ import annotations
 
@@ -22,17 +22,20 @@ WELCOME = {
            "Бриф приходит по будням в 21:35 по Мадриду (15:35 Нью-Йорк), днём — алерты о сильных идеях. "
            "По пятницам — итоги недели.\nОтписаться: /stop\n"
            "Українська: /start uk · English: /start en\n"
-           "<i>Аналитика, не инвестиционный совет.</i>"),
+           "<i>Аналитика, не инвестиционный совет. Бот хранит только твой chat id, имя и язык (в зашифрованном виде); "
+           "/stop удаляет их.</i>"),
     "uk": ("🦅 <b>Falco Scout</b>: підписку оформлено.\n"
            "Бриф приходить у будні о 21:35 за Мадридом (15:35 Нью-Йорк), удень — алерти про сильні ідеї. "
            "У п'ятницю — підсумки тижня.\nВідписатися: /stop\n"
            "Русский: /start ru · English: /start en\n"
-           "<i>Аналітика, не інвестиційна порада.</i>"),
+           "<i>Аналітика, не інвестиційна порада. Бот зберігає лише твій chat id, ім'я та мову (у зашифрованому вигляді); "
+           "/stop видаляє їх.</i>"),
     "en": ("🦅 <b>Falco Scout</b>: you're subscribed.\n"
            "The brief arrives on weekdays at 3:35 pm New York time, plus intraday alerts on strong ideas "
            "and a weekly recap on Fridays.\nUnsubscribe: /stop\n"
            "Українська: /start uk · Русский: /start ru\n"
-           "<i>Analytics, not investment advice.</i>"),
+           "<i>Analytics, not investment advice. The bot keeps only your chat id, name and language (encrypted); "
+           "/stop deletes them.</i>"),
 }
 BYE = {"ru": "Подписка отменена. Вернуться: /start", "uk": "Підписку скасовано. Повернутися: /start",
        "en": "Unsubscribed. Come back any time: /start"}
@@ -98,6 +101,7 @@ def sync(token: str, data: dict, send, get_updates, owner: str | None = None, ot
                 events.append(f"🆕 Новый подписчик: {_who(user)} ({lang})")
         elif cmd == "/stop" and cid in data["subs"]:
             sub = data["subs"].pop(cid)
+            data.get("checks", {}).pop(cid, None)   # nothing about the user is kept after /stop
             send(cid, BYE[sub["lang"]])
             log.append("-")
             if cid != str(owner):
