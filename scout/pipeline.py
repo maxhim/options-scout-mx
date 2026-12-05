@@ -195,6 +195,8 @@ def run(as_of: D, provider, store, cfg: dict, log=print, record: bool = True) ->
     counts: dict = {}
     # panic: no bearish trend ideas (backtest: trend shorts lose when the market is in a panic)
     allowed = lambda r: not (panic["panic"] and r["s"]["side"] == "bear")
+    # trend puts lost ~15% a trade in the exit-rules backtest: off the brief, tracked in the lab instead
+    opt_ok = lambda r: allowed(r) and (cfg["options"].get("bearish", True) or r["s"]["side"] == "bull")
     # options: the best idea in each price tier, separately for each expiration mode
     # (short = weeklies, long = 2-5 weeks; both are journaled to compare them after 3 months)
     opt = []
@@ -203,7 +205,7 @@ def run(as_of: D, provider, store, cfg: dict, log=print, record: bool = True) ->
         for tier in cfg["options"].get("tiers", []):
             k = tier["key"]
             tm = lambda r: r.get("tiers_by_mode", {}).get(mode, {})
-            cands = [r for r in names if r["ticker"] not in used and k in tm(r) and tm(r)[k][1] >= tier["min_score"] and allowed(r)]
+            cands = [r for r in names if r["ticker"] not in used and k in tm(r) and tm(r)[k][1] >= tier["min_score"] and opt_ok(r)]
             cands = sectors.cap(sorted(cands, key=rank_key(lambda r, k=k: tm(r)[k][1])), per, dict(cnt))
             if cands:
                 r = cands[0]

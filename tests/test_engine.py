@@ -954,3 +954,25 @@ def test_exit_rules_backtest(tmp_path):
     assert (tmp_path / "exits.md").exists()
     # a put loses when the stock rises; values are sane
     assert backtest.bs_put(110, 100, 0.05, 0.3) < backtest.bs_put(90, 100, 0.05, 0.3)
+
+
+def test_exit_rule_changes(tmp_path):
+    from scout import journal
+    # longs: 1.5 expected moves, the same stop (0.5 move), 20 trading days; shorts unchanged
+    m = {"price": 100.0, "atr14": 1.0, "iv30": 0.3}
+    lo = ideas.build_stock(m, {"side": "bull"}, CFG, dt.date(2026, 12, 7))
+    sh = ideas.build_stock(m, {"side": "bear"}, CFG, dt.date(2026, 12, 7))
+    mv = 100 * 0.3 * (10 / 252) ** 0.5
+    assert abs(lo["target"] - (100 + 1.5 * mv)) < 1e-9 and abs(lo["stop"] - (100 - 0.5 * mv)) < 1e-9 and lo["max_hold_days"] == 20
+    assert abs(sh["target"] - (100 - mv)) < 1e-9 and sh["max_hold_days"] == 10
+    # options: no stop, sold after 10 trading days or the day before expiry
+    assert ideas.time_exit(dt.date(2026, 12, 7), "2027-01-15", CFG["options"]) == "2026-12-21"
+    assert ideas.time_exit(dt.date(2026, 12, 7), "2026-12-11", CFG["options"]) == "2026-12-10"
+    store = Store(tmp_path / "x.db")
+    plan = {"type": "option", "symbol": "S1", "right": "call", "strike": 100.0, "exp": "2027-01-15", "entry": 2.0,
+            "target": 4.0, "stop": None, "time_exit": "2026-12-21"}
+    store.add_rec("2026-12-07", "ABC", "option_long", "bull", 60, "trend", plan)
+    bar = {"ABC": {"close": 95.0, "high": 96.0, "low": 94.0}}
+    assert journal.evaluate(store, dt.date(2026, 12, 9), bar, {"ABC": {"S1": {"bid": 0.5, "ask": 0.6, "last": 0.55}}}) == []  # −72%: held
+    out = journal.evaluate(store, dt.date(2026, 12, 21), bar, {"ABC": {"S1": {"bid": 0.9, "ask": 1.0, "last": 0.95}}})
+    assert out and out[0]["exit_reason"] == "выход по времени"

@@ -52,9 +52,9 @@ def evaluate(store, as_of: D, bars: dict[str, dict], chains: dict[str, dict]) ->
                 if mk is not None:
                     if mk >= p["target"]:
                         exit_px, reason = mk, "тейк"
-                    elif mk <= p["stop"]:
+                    elif p.get("stop") is not None and mk <= p["stop"]:
                         exit_px, reason = mk, "стоп"
-                    elif dte <= 1:
+                    elif dte <= 1 or (p.get("time_exit") and iso >= p["time_exit"]):
                         exit_px, reason = mk, "выход по времени"
             if exit_px is not None:
                 r = (exit_px - p["entry"]) / p["entry"]

@@ -148,6 +148,15 @@ def _liquid(r, oc) -> bool:
             and r["oi"] >= oc["min_open_interest"])
 
 
+def time_exit(as_of: D, exp: str, oc: dict) -> str | None:
+    """The option is sold after `hold_days` trading days, or the day before expiry if that comes first."""
+    if not oc.get("hold_days"):
+        return None
+    t = add_trading_days(as_of, oc["hold_days"]).isoformat()
+    last = (D.fromisoformat(exp) - dt.timedelta(days=1)).isoformat()
+    return min(t, last)
+
+
 def build_option(m: dict, sc: dict, chains: dict, as_of: D, cfg: dict, lo: float = 0, cap: float | None = None,
                  max_be: float | None = None, min_pop: float = 0) -> tuple[dict | None, str]:
     """Best single contract costing (lo, cap] per contract; otherwise the best debit spread in that window.
@@ -201,7 +210,8 @@ def build_option(m: dict, sc: dict, chains: dict, as_of: D, cfg: dict, lo: float
                     "breakeven": be, "req_move_pct": req, "em_pct": em, "be_to_em": ratio,
                     "pop": pa if right == "call" else 1 - pa, "delta": r["delta"], "iv": r["iv"],
                     "target": round(ask * (1 + oc["target_pct"] / 100), 2),
-                    "stop": round(ask * (1 - oc["stop_pct"] / 100), 2), "underlying": s, "exit_by": e,
+                    "stop": round(ask * (1 - oc["stop_pct"] / 100), 2) if oc.get("stop_pct") else None,
+                    "time_exit": time_exit(as_of, e, oc), "underlying": s, "exit_by": e,
                     "payoff_em": payoff}
             key = (-payoff * pop, ratio)
             if best is None or key < best[0]:
@@ -333,9 +343,11 @@ def build_stock(m: dict, sc: dict, cfg: dict, as_of: D) -> dict | None:
     if not atr or not vol:
         return None
     sgn = 1 if sc["side"] == "bull" else -1
-    hold = st["max_hold_days"]
-    move = s * vol * math.sqrt(hold / 252) * st.get("target_sigma", 1.0)
-    stop_d = max(st.get("stop_atr_min", 1.0) * atr, move / st["reward_risk"])
+    base = st["max_hold_days"]                    # the expected move is measured over 10 days for both sides
+    lg = (st.get("long") or {}) if sgn > 0 else {}  # longs: a wider target and more time (exit-rules backtest)
+    hold = lg.get("max_hold_days", base)
+    move = s * vol * math.sqrt(base / 252) * lg.get("target_sigma", st.get("target_sigma", 1.0))
+    stop_d = max(st.get("stop_atr_min", 1.0) * atr, move / lg.get("reward_risk", st["reward_risk"]))
     rr = move / stop_d
     if rr < 1.0:  # the stop would be further than the target: not a trade
         return None

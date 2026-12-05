@@ -25,6 +25,8 @@ CREATE TABLE IF NOT EXISTS lab_recs (
 STRATEGIES = {
     "cheap_vol": ("Дешёвая волатильность", "Опцион по направлению сигнала, когда IV < 0.7 × фактической волатильности "
                   "(премия ниже реальных движений акции). Порог силы 40 вместо 50."),
+    "trend_puts": ("Путы по тренду", "Пут по нисходящему тренду, как бриф давал до 05.12.2026: сила от 50, не в панике. "
+                   "Убраны из брифа после бэктеста выходов (около −15% за сделку); здесь проверяются на живом рынке."),
     "squeeze": ("Сжатие шортов", "Лонг акции: в коротких позициях от 15% бумаг в обращении, на закрытие нужно 3+ дня, "
                 "направление вверх и деньги идут в коллы."),
 }
@@ -73,6 +75,9 @@ def picks(rows: list[dict], panic: bool) -> list[tuple[str, dict, str, dict]]:
         ivhv = m.get("iv_hv")
         if r.get("option") and ivhv is not None and ivhv < 0.7 and (r.get("option_score") or 0) >= 40:
             out.append(("cheap_vol", r, "option", r["option"]))
+        o = r.get("option") or {}
+        if s["side"] == "bear" and o.get("right") == "put" and (r.get("option_score") or 0) >= 50:
+            out.append(("trend_puts", r, "option", o))
         sf, dtc = m.get("short_float"), m.get("days_to_cover")
         if (sf and sf >= 0.15 and dtc and dtc >= 3 and s["side"] == "bull" and (m.get("flow_bias") or 0) > 0
                 and r.get("stock")):
