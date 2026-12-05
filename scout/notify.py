@@ -63,12 +63,12 @@ def site_url(lang: str) -> str | None:
     return base.rstrip("/") + ("/en/" if lang in ("en", "uk") else "/")   # no Ukrainian site: English
 
 
-def telegram(text: str, url: str | None = None) -> bool:
+def telegram(text: str, url: str | None = None, lang: str = "ru") -> bool:
     """Owner only (test runs, service messages)."""
     token, chat = os.environ.get("TELEGRAM_TOKEN"), os.environ.get("TELEGRAM_CHAT_ID")
     if not token or not chat:
         return False
-    return _post(token, chat, with_link(text, url))
+    return _post(token, chat, with_link(text, url, lang) if url else text)
 
 
 def broadcast(texts: dict[str, str], recipients: dict[str, str], extra: dict[str, str] | None = None) -> int:

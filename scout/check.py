@@ -18,6 +18,8 @@ KEYBOARD = {"keyboard": [[{"text": BUTTON}]], "resize_keyboard": True, "is_persi
 PROMPT = ("Напиши тикер, например <b>FSLR</b> или <b>NVDA</b>.\n"
           "<i>Бот проверяет сообщения раз в 5 минут, поэтому разбор придёт в течение 5 минут, а не сразу.</i>")
 HINT = "🔎 Любой тикер — просто напиши его боту (например, FSLR), разбор придёт в течение 5 минут."
+HINTS = {"ru": HINT, "uk": "🔎 Будь-який тікер — просто напиши його боту (наприклад, FSLR), розбір прийде протягом 5 хвилин.",
+         "en": "🔎 Any ticker — just send it to the bot (e.g. FSLR), the analysis arrives within 5 minutes."}
 
 
 def ticker_of(text: str) -> str | None:

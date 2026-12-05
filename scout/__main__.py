@@ -145,19 +145,26 @@ def deliver(texts: dict, test: bool, subs_path: Path, consume: bool = True):
     from . import subscribers
 
     texts = {k: v for k, v in texts.items() if v}
-    if test:
+    if test:   # owner only, in the language of his own /start
         if texts:
-            notify.telegram(texts["ru"], notify.site_url("ru"))
+            lang = "ru"
+            try:
+                own = (subscribers.run_load(subs_path) or {}).get("subs", {}).get(str(os.environ.get("TELEGRAM_CHAT_ID")))
+                lang = (own or {}).get("lang") or "ru"
+            except Exception:
+                pass
+            lang = lang if lang in texts else "ru"
+            notify.telegram(texts[lang], notify.site_url(lang), lang)
         return None, None
     # subscribers are synced on every real run, even when there is nothing to send, unless the 5-minute poll
     # (python -m scout poll) reads the bot's messages: then only one of them may consume Telegram updates
     data = (subscribers.run_sync(subs_path) if consume else subscribers.run_load(subs_path)) or {}
     if not texts:
         return 0, data
-    from .check import HINT
+    from .check import HINTS
     rec = subscribers.recipients(data, os.environ.get("TELEGRAM_CHAT_ID"))
     owner = os.environ.get("TELEGRAM_CHAT_ID")
-    hint = {c: HINT for c, lg in rec.items() if lg == "ru" and (CHECK_PUBLIC or c == str(owner))}
+    hint = {c: HINTS[lg] for c, lg in rec.items() if lg in HINTS and (CHECK_PUBLIC or c == str(owner))}
     n = notify.broadcast(texts, rec, hint)
     print(f"delivered to {n} chats")
     return n, data
