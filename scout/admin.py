@@ -191,11 +191,11 @@ def body(store, subs: dict | None, owner: str | None, links: dict, cfg: dict | N
             ("sub", "Подписчики", subs_tab), ("run", "Запуски", runs_tab)]
     nav = "".join(f"<button data-tab='{k}'{' class=on' if n == 0 else ''}>{E(name)}</button>" for n, (k, name, _) in enumerate(tabs))
     panes = "".join(f"<section id='{k}'{'' if n == 0 else ' hidden'}>{html_}</section>" for n, (k, _, html_) in enumerate(tabs))
-    return (f"<h1>Falco Scout · админка</h1><p class=m>Обновлено {dt.datetime.now(MAD):%d.%m.%Y %H:%M} (Мадрид) · {lk}</p>"
+    return (f"<h1>StrikePick · админка</h1><p class=m>Обновлено {dt.datetime.now(MAD):%d.%m.%Y %H:%M} (Мадрид) · {lk}</p>"
             f"<nav class=tabs>{nav}<button id=logout>Выйти</button></nav>{panes}")
 
 PAGE = """<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex,nofollow"><title>Falco Scout · админка</title><style>
+<meta name="robots" content="noindex,nofollow"><title>StrikePick · админка</title><style>
 :root{color-scheme:dark}body{margin:0;background:#0b1020;color:#e8ecf4;font:15px/1.5 system-ui,sans-serif}
 main{max-width:980px;margin:0 auto;padding:24px 16px 48px}h1{font-size:24px;margin:0 0 4px}h2{font-size:18px;margin:26px 0 8px}h3{font-size:15px;margin:16px 0 6px}details{margin:6px 0;padding:8px 12px;background:#121a2e;border:1px solid #222c45;border-radius:10px}summary{cursor:pointer;font-weight:600}
 .m{color:#8b95ad;margin:0 0 8px}a{color:#7c8cff}

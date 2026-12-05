@@ -4,6 +4,7 @@ from __future__ import annotations
 import datetime as _dt
 import html
 import json
+import os
 import re
 from urllib.parse import quote
 
@@ -388,14 +389,10 @@ def _closed_row(rec):
             f"<td class='num {'up' if r > 0 else 'dn'}'>{_usd(rec.get('usd'))} <small>{_pct(r)}</small></td></tr>")
 
 
-LOGO = ('<svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#161b22"/>'
-        '<path d="M12 56C10 36 17 20 32 16C42 13.5 51 17 55 25L56 27C58 28 58 31 56 32L51.5 33C50 38 46.5 41 42 42C41.5 47 41 51 41 56Z" fill="#f7f1e6"/>'
-        '<path d="M12 44C11 31 18 19 32 16C41 14 49 16.5 53.5 22.5C49 20 43 19.5 38.5 21C34 22.5 31 26 30 31C27 37 20 41 12.6 44Z" fill="#5b7088"/>'
-        '<path d="M36.5 34C36 37.5 37 40 39 41.5C40.6 39.5 40.6 36.5 39.6 34Z" fill="#5b7088" opacity=".55"/>'
-        '<circle cx="42" cy="27.5" r="4.6" fill="#f2a93b"/><circle cx="42.4" cy="27.8" r="3" fill="#161b22"/>'
-        '<circle cx="43.6" cy="26.4" r="1.15" fill="#fff"/>'
-        '<path d="M50.5 24C55.5 23.3 60.3 25.8 60.6 30.2C60.8 33.3 59 35.6 56.6 35.4C57.4 33.8 57 32.6 55.4 32.6L50.6 32.8Z" fill="#f2a93b"/>'
-        '<path d="M50.8 32.6C52.6 33.8 54.6 34 56 33.4" stroke="#c9821f" stroke-width="1" fill="none" stroke-linecap="round"/></svg>')
+LOGO = ('<svg viewBox="0 0 120 120" aria-hidden="true"><rect width="120" height="120" rx="26" fill="#0F1218"/>'
+        '<path d="M10 44 L32 36 L58 80 L46 98 Z" fill="#F2F0EA"/>'
+        '<path d="M52 90 L70 62 L80 72 L102 34" fill="none" stroke="#2EE59D" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>'
+        '<path d="M88 26 L112 14 L110 41 Z" fill="#2EE59D"/></svg>')
 
 BIRD = ('<svg viewBox="26 0 60 70" aria-hidden="true"><g fill="currentColor">'
         '<path d="M43 32.5L27 30.5L27 39.5L43 37.5Z"/>'
@@ -418,7 +415,7 @@ h1,h2,.brand b,.kpi b,.big{font-family:Unbounded,Manrope,system-ui,sans-serif;fo
 h1{font-size:clamp(28px,4.4vw,44px);line-height:1.1;margin:0;text-wrap:balance}h2{font-size:20px;margin:0 0 4px}h3{font-size:20px;margin:0}
 a{color:var(--acc)}
 .top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.brand{display:flex;align-items:center;gap:10px;margin-right:auto}.brand svg{width:38px;height:38px;flex:none;border-radius:10px}.brand b{font-size:18px}
+.brand{display:flex;align-items:center;gap:10px;margin-right:auto}.brand svg{width:38px;height:38px;flex:none;border-radius:10px}.brand b{font-size:18px}.brand .pk{color:#2EE59D}
 .lang{color:var(--mut);font-size:14px;font-weight:600;text-decoration:none;padding:6px 10px;border:1px solid var(--line);border-radius:999px}
 .sub-btn{display:inline-flex;align-items:center;gap:8px;background:var(--y);color:#141006;font-weight:700;font-size:14px;text-decoration:none;
  padding:8px 14px;border-radius:999px;white-space:nowrap}.sub-btn svg{width:18px;height:18px}
@@ -770,11 +767,13 @@ def render_html(b: dict, lang: str = "ru") -> str:
     bot = _bot_link(b, _LANG)
     when = t("по будням в 21:35 по Мадриду, днём — алерты о сильных идеях, по пятницам — итоги недели",
              "on weekdays at 3:35 pm New York time, plus intraday alerts on strong ideas and a Friday recap")
+    _base = os.environ.get("SCOUT_REPORT_URL")
+    asset = (_base.rstrip("/") + "/assets/") if _base else ("../assets/" if en else "assets/")
     page = f"""<!DOCTYPE html><html lang="{_LANG}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Falco Scout — {t('бриф', 'daily brief')}</title><meta name="theme-color" content="#0b1020"><link rel="preconnect" href="https://fonts.googleapis.com">
+<title>StrikePick — {t('бриф', 'daily brief')}</title><meta name="theme-color" content="#0b1020"><link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700&family=Unbounded:wght@500;600&display=swap" rel="stylesheet">
-<link rel="icon" href="data:image/svg+xml,@@FAV@@"><style>{CSS}</style></head><body><main class="wrap">
-<div class="top"><div class="brand">{LOGO}<b>Falco Scout</b></div>
+<link rel="icon" href="data:image/svg+xml,@@FAV@@"><link rel="apple-touch-icon" href="{asset}apple-touch-icon.png"><meta property="og:title" content="StrikePick"><meta property="og:description" content="{t('Выбираем страйк — ловим движение', 'Pick the strike. Catch the move.')}"><meta property="og:image" content="{asset}og-image.png"><meta name="twitter:card" content="summary_large_image"><style>{CSS}</style></head><body><main class="wrap">
+<div class="top"><div class="brand">{LOGO}<b>Strike<span class="pk">Pick</span></b></div>
 <a class="lang" href="{other[0]}" hreflang="{'ru' if en else 'en'}">{other[1]}</a>
 <a class="sub-btn" href="{bot}" target="_blank" rel="noopener">{TG_ICON}<span class="lg">{t('Подписаться в Telegram', 'Get it in Telegram')}</span><span class="sm">{t('Подписаться', 'Subscribe')}</span></a></div>
 <div class="hero {mode}"><p class="sub2">{E(_long_day(as_of))}{badge}{(' · ' + t('утренний бриф, не в журнале', 'pre-open brief, not recorded')) if b.get('preopen') else (' · ' + t('вне сессии', 'off-hours')) if b.get('off_hours') else ''}</p><h1>{E(title)}</h1>
@@ -1162,7 +1161,7 @@ def render_text(b: dict, weekly: bool = False, lang: str = "ru") -> str:
     as_of = b["as_of"]
     rg = (b.get("macro") or {}).get("regime") or {}
     n = len(b["options"]) + len(b["stocks"])
-    head = f"🦅 <b>{_tg_head(b, 'Falco Scout' + (t(' · утро', ' · pre-open', ' · ранок') if b.get('preopen') else ''))}</b>\n" + (_targets(n) if n else t("Целей нет", "No targets", "Цілей немає"))
+    head = f"🦅 <b>{_tg_head(b, 'StrikePick' + (t(' · утро', ' · pre-open', ' · ранок') if b.get('preopen') else ''))}</b>\n" + (_targets(n) if n else t("Целей нет", "No targets", "Цілей немає"))
     label = rg.get("label_en" if _LANG == "en" else "label")
     label = _uk.tr(label) if _LANG == "uk" else label
     if label:

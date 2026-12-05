@@ -21,7 +21,7 @@ def fetch(which: str, get=None) -> list[dict]:
         import requests
 
         def get(url):
-            r = requests.get(url, timeout=20, headers={"User-Agent": "Mozilla/5.0 (Falco Scout)"})
+            r = requests.get(url, timeout=20, headers={"User-Agent": "Mozilla/5.0 (StrikePick)"})
             r.raise_for_status()
             return r.json()
     _cache[which] = get(URLS[which])

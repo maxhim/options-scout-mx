@@ -10,7 +10,7 @@ import datetime as dt
 import os
 import time
 
-UA = os.environ.get("SEC_USER_AGENT") or "FalcoScout maxhim@users.noreply.github.com"
+UA = os.environ.get("SEC_USER_AGENT") or "StrikePick maxhim@users.noreply.github.com"
 TICKERS_URL = "https://www.sec.gov/files/company_tickers.json"
 SUBMISSIONS_URL = "https://data.sec.gov/submissions/CIK{cik:010d}.json"
 

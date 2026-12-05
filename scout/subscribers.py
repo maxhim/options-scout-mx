@@ -18,19 +18,19 @@ import os
 from pathlib import Path
 
 WELCOME = {
-    "ru": ("🦅 <b>Falco Scout</b>: подписка оформлена.\n"
+    "ru": ("🦅 <b>StrikePick</b>: подписка оформлена.\n"
            "Бриф приходит по будням в 21:35 по Мадриду (15:35 Нью-Йорк), днём — алерты о сильных идеях. "
            "По пятницам — итоги недели.\nОтписаться: /stop\n"
            "Українська: /start uk · English: /start en\n"
            "<i>Аналитика, не инвестиционный совет. Бот хранит только твой chat id, имя и язык (в зашифрованном виде); "
            "/stop удаляет их.</i>"),
-    "uk": ("🦅 <b>Falco Scout</b>: підписку оформлено.\n"
+    "uk": ("🦅 <b>StrikePick</b>: підписку оформлено.\n"
            "Бриф приходить у будні о 21:35 за Мадридом (15:35 Нью-Йорк), удень — алерти про сильні ідеї. "
            "У п'ятницю — підсумки тижня.\nВідписатися: /stop\n"
            "Русский: /start ru · English: /start en\n"
            "<i>Аналітика, не інвестиційна порада. Бот зберігає лише твій chat id, ім'я та мову (у зашифрованому вигляді); "
            "/stop видаляє їх.</i>"),
-    "en": ("🦅 <b>Falco Scout</b>: you're subscribed.\n"
+    "en": ("🦅 <b>StrikePick</b>: you're subscribed.\n"
            "The brief arrives on weekdays at 3:35 pm New York time, plus intraday alerts on strong ideas "
            "and a weekly recap on Fridays.\nUnsubscribe: /stop\n"
            "Українська: /start uk · Русский: /start ru\n"
