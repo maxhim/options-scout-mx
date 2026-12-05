@@ -444,6 +444,7 @@ th{font-size:12px;color:var(--mut);font-weight:600;white-space:nowrap}
 .jt .shut .grp th::before{content:"▸ "}.jt .shut tr:not(.grp){display:none}.showall{margin-top:8px;background:none;border:1px solid var(--line);color:inherit;border-radius:8px;padding:6px 12px;cursor:pointer;font:inherit}
 @media (max-width:640px){.jt td,.jt th{padding:6px 4px;font-size:13px}.jt td.nw{white-space:normal;width:5.5em}.jt td small{white-space:normal;max-width:9em;margin-inline-start:auto}}
 .gl{border-bottom:1px dotted currentColor;cursor:help}.glpop{position:fixed;z-index:50;max-width:290px;padding:10px 12px;border-radius:10px;background:#1d2340;border:1px solid #3a4270;color:#e6e8f2;font-size:13px;line-height:1.45;box-shadow:0 6px 24px rgba(0,0,0,.4)}
+.wk-l{margin-bottom:2px}.wk-l .imp{font-size:11px;padding:1px 6px}.wk-ev small.wk-n{display:block;margin-top:4px}
 .card .guard{margin:2px 0;font-size:13px;color:var(--fg)}.card .pub{margin:0 0 6px;font-size:12px;color:var(--mut)}.card .stale{margin:6px 0;padding:8px 10px;border-radius:8px;background:#2b2f40;color:#c9cbd6;font-size:13px}.card.stale{opacity:.6}.card.stale .stale{opacity:1}
 .card .an{margin:-2px 0 10px;font-size:13px;color:var(--mut);line-height:1.5}.card .an b{color:inherit;font-weight:600}.anbar{display:flex;height:6px;border-radius:3px;overflow:hidden;margin:4px 0;max-width:260px;background:#2a2f45}.anbar i{display:block}.anbar .b{background:#3ecf8e}.anbar .h{background:#8a90a6}.anbar .s{background:#ef5b5b}
 .slab{background:linear-gradient(135deg,#2a3577,#1a2350);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:18px}.slab .big{font-size:30px;line-height:1.15}.slab .big small{font-size:.6em;opacity:.8}.slab p{margin:4px 0 0;color:#c9d0e3}
@@ -992,14 +993,29 @@ def _week_html(wk):
         elif d["early_close"]:
             head += " · " + t("сокращённый день", "early close")
         rows = []
+        # one block per time: several releases at 8:30 (CPI m/m, y/y, core...) take one row, not five
+        groups: dict[str, list] = {}
         for e in d["macro"]:
-            note = e.get("note_en" if _LANG == "en" else "note_ru") or ""
-            if e.get("kind") in seen:
-                note = ""
-            seen.add(e.get("kind"))
-            rows.append(f"<div class='wk-ev'><span class='wk-t'><b>{E(e['ny'])}</b> <small>({E(e['mad'])})</small></span>"
-                        f"<span>{E(e['name'] if _LANG == 'en' else e.get('name_ru') or e['name'])} <span class='imp {e['imp']}'>{t('ВАЖНО', 'HIGH') if e['imp'] == 'high' else t('средне', 'medium')}</span>"
-                        f"<br><small>{_macro_line(e)}</small>" + (f"<br><small class='wk-n'>{E(note)}</small>" if note else "") + "</span></div>")
+            groups.setdefault(e["ny"], []).append(e)
+        for ny, es in groups.items():
+            lines, notes, dup, shown_imp = [], [], set(), set()
+            for e in es:
+                nm = e["name"] if _LANG == "en" else e.get("name_ru") or e["name"]
+                if (e.get("last") or 0) > 50 and not any(x in nm for x in ("индекс", "index", "Index", "заявки", "claims", "Claims", "PMI", "ISM")):
+                    nm += t(" (индекс)", " (index)")
+                ml = _macro_line(e)
+                if (nm, ml) in dup:
+                    continue
+                dup.add((nm, ml))
+                badge = "" if e["imp"] in shown_imp else f" <span class='imp {e['imp']}'>{t('ВАЖНО', 'HIGH') if e['imp'] == 'high' else t('средне', 'medium')}</span>"
+                shown_imp.add(e["imp"])   # the badge once per level in a block
+                lines.append(f"<div class='wk-l'>{E(nm)}{badge}" + (f" <small>· {ml}</small>" if ml else "") + "</div>")
+                note = e.get("note_en" if _LANG == "en" else "note_ru") or ""
+                if note and e.get("kind") not in seen:
+                    notes.append(note)
+                seen.add(e.get("kind"))
+            rows.append(f"<div class='wk-ev'><span class='wk-t'><b>{E(ny)}</b> <small>({E(es[0]['mad'])})</small></span><span>"
+                        + "".join(lines) + "".join(f"<small class='wk-n'>{E(n)}</small>" for n in notes) + "</span></div>")
         for s in d["special"]:
             txt = s["en"] if _LANG == "en" else s["ru"]
             note = s["note_en"] if _LANG == "en" else s["note_ru"]
