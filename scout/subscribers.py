@@ -59,8 +59,9 @@ def _who(user: dict) -> str:
     return " ".join(x for x in (user.get("first_name"), user.get("last_name")) if x) or "без имени"
 
 
-def sync(token: str, data: dict, send, get_updates, owner: str | None = None) -> list[str]:
-    """Apply /start and /stop from new messages. Returns a short log; tells the owner who joined or left."""
+def sync(token: str, data: dict, send, get_updates, owner: str | None = None, other: list | None = None) -> list[str]:
+    """Apply /start and /stop from new messages. Returns a short log; tells the owner who joined or left.
+    Any other command goes to `other` as (chat_id, text, user) when a list is given (the 5-minute poll answers them)."""
     log, events = [], []
     updates = get_updates(data.get("offset", 0))
     for u in updates:
@@ -86,6 +87,8 @@ def sync(token: str, data: dict, send, get_updates, owner: str | None = None) ->
             log.append("-")
             if cid != str(owner):
                 events.append(f"➖ Отписался: {sub.get('who') or _who(user)}")
+        elif other is not None:
+            other.append((cid, text, user))
     if events and owner:
         others = len([c for c in data["subs"] if c != str(owner)])
         send(str(owner), "\n".join(events) + f"\nВсего подписчиков (кроме тебя): {others}")
@@ -119,6 +122,18 @@ def telegram_api(token: str):
             print("telegram send failed:", ex)
 
     return get_updates, send
+
+
+def run_load(path: Path) -> dict | None:
+    """The subscriber list without reading new messages (the poll does that)."""
+    token = os.environ.get("TELEGRAM_TOKEN")
+    if not token:
+        return None
+    try:
+        return load(path, token)
+    except Exception as ex:
+        print("subscribers load failed:", ex)
+        return None
 
 
 def run_sync(path: Path) -> dict | None:

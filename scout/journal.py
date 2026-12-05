@@ -194,3 +194,31 @@ def money(closed: list[dict], open_view: list[dict], spy: dict[str, float], cfg:
                  "priced": len(op), "spy": spy_pnl(open_view, "")},
     }
 
+
+
+def postmortem(rec: dict, closes: dict[str, float], spy: dict[str, float]) -> dict | None:
+    """What the stock and the market did from the idea's day to its exit (closes), and the plain-words reason."""
+    def ret(series, a, b):
+        ks = sorted(series)
+        a_ = [k for k in ks if k <= a]
+        b_ = [k for k in ks if k <= b]
+        if not a_ or not b_ or a_[-1] == b_[-1]:
+            return None
+        return series[b_[-1]] / series[a_[-1]] - 1
+    st, mk = ret(closes, rec["as_of"], rec["exit_date"]), ret(spy, rec["as_of"], rec["exit_date"])
+    if st is None or mk is None:
+        return None
+    p = rec["plan"]
+    up = p.get("right") == "call" if p["type"] in ("option", "spread") else rec["side"] == "bull"
+    d = 1 if up else -1
+    s_dir, m_dir = d * st, d * mk
+    win = (rec.get("result_r") or 0) > 0
+    if win:
+        why = "market" if m_dir > 0 and m_dir >= 0.6 * s_dir else "own"
+    elif abs(st) < 0.01:
+        why = "flat"
+    elif m_dir < 0 and abs(m_dir) >= 0.6 * abs(s_dir):
+        why = "market_against"
+    else:
+        why = "own_against"
+    return {"stock": st, "spy": mk, "why": why, "option": p["type"] != "stock"}

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import datetime as _dt
 import html
+import json
 import re
 from urllib.parse import quote
 
@@ -200,6 +201,43 @@ def _analysts(m: dict | None, html: bool = True) -> str:
     return "<div class='an'>" + "".join(f"<div>{x}</div>" for x in rows) + "</div>"
 
 
+def _pub(ts: str | None, as_of: str | None = None) -> str:
+    """When the idea was published: Madrid time first, New York in brackets; the date only if not today."""
+    if not ts:
+        return ""
+    from zoneinfo import ZoneInfo
+    u = _dt.datetime.fromisoformat(ts)
+    md, ny = u.astimezone(ZoneInfo("Europe/Madrid")), u.astimezone(ZoneInfo("America/New_York"))
+    day = "" if as_of and ny.date().isoformat() == str(as_of)[:10] else f"{_date(ny.date().isoformat())} "
+    return t("опубликовано ", "published ") + f"{day}{md:%H:%M} {md.tzname()} ({ny:%H:%M} NY)"
+
+
+def _guard_line(p: dict, stock: bool = False) -> str:
+    from .ideas import guard
+    g = guard(p) or {}
+    if not g:
+        return ""
+    rng = t(f"идея актуальна, пока акция ${g['lo']:,.2f}–{g['hi']:,.2f}", f"valid while the stock is ${g['lo']:,.2f}–{g['hi']:,.2f}")
+    if g.get("entry_max") and not stock:
+        return t(f"Входить не дороже ${g['entry_max']:.2f}", f"Enter at no more than ${g['entry_max']:.2f}") + " · " + rng
+    return rng[:1].upper() + rng[1:]
+
+
+def _stale_note(st: dict | None, rec: dict | None) -> str:
+    if not st:
+        return ""
+    if st["why"] == "price":
+        txt = t(f"Не догонять: опцион уже ${st['opt']:.2f} при лимите ${st['entry_max']:.2f}.",
+                f"Don't chase: the option is already ${st['opt']:.2f}, the limit is ${st['entry_max']:.2f}.")
+    elif st["why"] == "ahead":
+        txt = t(f"Не догонять: акция уже ${st['spot']:,.2f}, вышла за диапазон ${st['lo']:,.2f}–{st['hi']:,.2f} — большая часть движения позади.",
+                f"Don't chase: the stock is already ${st['spot']:,.2f}, past the ${st['lo']:,.2f}–{st['hi']:,.2f} range — most of the move is done.")
+    else:
+        txt = t(f"Идея ослабла: акция ${st['spot']:,.2f} вышла из диапазона ${st['lo']:,.2f}–{st['hi']:,.2f} против идеи.",
+                f"The idea weakened: the stock at ${st['spot']:,.2f} left the ${st['lo']:,.2f}–{st['hi']:,.2f} range against it.")
+    return f"<p class='stale'>⏸ {E(txt)}</p>"
+
+
 def _option_card(r, as_of):
     p, s, m = r["option"], r["s"], r["m"]
     em_w = min(100, p["em_pct"] / max(p["em_pct"], p["req_move_pct"], 1e-9) * 100)
@@ -212,12 +250,17 @@ def _option_card(r, as_of):
         extra += f"<div><dt>{t('При ожидаемом движении', 'On the expected move')}</dt><dd>+{p['payoff_em'] * 100:.0f}%</dd></div>"
     reasons = "".join(f"<li>{E(x)}</li>" for x in _reasons(s))
     since = _since_note(r.get("option_open_since"), as_of)
-    return f"""<article class="card">
+    rec = r.get("option_rec")
+    pub = _pub((rec or p).get("published"), as_of)
+    gl = _guard_line(rec or p)
+    st = r.get("option_stale")
+    return f"""<article class="card{' stale' if st else ''}">
 <header><h3>{E(r['ticker'])}</h3><span class="tag {s['side']}">{_side(s['side'])}</span>{f'<span class="sec">{E(_sec(r))}</span>' if _sec(r) else ''}
 <span class="score">{t('сила', 'strength')} <b>{r['option_score']:.0f}</b></span></header>
 {f'<p class="tier">{E(_tier(r))}</p>' if _tier(r) else ''}<p class="why1">{E(_why(r))}</p>{_analysts(r.get('m'))}
 <p class="trade">{E(what)}, {t('экспирация', 'expires')} {_exp(p['exp'])}</p>
 <p class="cost">${p['entry']:.2f} {t('за опцион', 'per option')}, ${p['cost_usd']:,.0f} {t('за контракт. Это максимальный убыток.', 'per contract. That is the maximum loss.')}{(' · ' + E(since)) if since else ''}</p>
+{f'<p class="guard">{E(gl)}</p>' if gl else ''}{f'<p class="pub">{E(pub)}</p>' if pub else ''}{_stale_note(st, rec)}
 <div class="move"><div class="lbl">{t('Нужно до безубытка', 'Move to break even')} <b>{_pct(_be(p))}</b> · {t('ожидаемое движение', 'expected move')} <b>±{_pct(p['em_pct'], sign=False)}</b></div>
 <div class="bar"><i class="em" style="width:{em_w:.0f}%"></i><i class="be" style="left:{be_w:.0f}%"></i></div></div>
 <dl class="kv">
@@ -237,14 +280,19 @@ def _stock_card(r, as_of):
     bull = s["side"] == "bull"
     reasons = "".join(f"<li>{E(x)}</li>" for x in _reasons(s))
     since = _since_note(r.get("stock_open_since"), as_of)
+    rec = r.get("stock_rec")
+    pub = _pub((rec or p).get("published"), as_of)
+    gl = _guard_line(rec or p, stock=True)
+    st = r.get("stock_stale")
     warn = t(f"⚠ Высокая волатильность ({p['vol'] * 100:.0f}% годовых): цель и стоп шире обычного, цена может пройти стоп за один день. Риск точнее ограничить опционом.",
              f"⚠ High volatility ({p['vol'] * 100:.0f}% a year): target and stop are wider than usual and price can gap through the stop in one day. An option caps the risk more precisely.")
-    return f"""<article class="card">
+    return f"""<article class="card{' stale' if st else ''}">
 <header><h3>{E(r['ticker'])}</h3><span class="tag {s['side']}">{_side(s['side'])}</span>{f'<span class="sec">{E(_sec(r))}</span>' if _sec(r) else ''}
 <span class="score">{t('сила', 'strength')} <b>{s['stock_score']:.0f}</b></span></header>
 <p class="why1">{E(_why(r))}</p>{_analysts(r.get('m'))}
 <p class="trade">{t('Покупка', 'Long') if bull else t('Шорт', 'Short')} {t('от', 'at')} ${p['entry']:,.2f}</p>
 <p class="cost">{t('Держать до', 'Hold until')} {_date(p['exit_by'])}{(' · ' + E(since)) if since else ''}</p>
+{f'<p class="guard">{E(gl)}</p>' if gl else ''}{f'<p class="pub">{E(pub)}</p>' if pub else ''}{_stale_note(st, rec)}
 <dl class="kv">
 <div><dt>{t('Цель', 'Target')}</dt><dd class="up">${p['target']:,.2f} ({_pct(p['target_pct'] * (1 if bull else -1))})</dd></div>
 <div><dt>{t('Стоп', 'Stop')}</dt><dd class="dn">${p['stop']:,.2f} ({_pct(p['stop_pct'] * (-1 if bull else 1))})</dd></div>
@@ -391,10 +439,12 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:7px 8px;b
 th{font-size:12px;color:var(--mut);font-weight:600;white-space:nowrap}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:4px 0 12px}.seg button{background:none;border:0;color:inherit;font:inherit;padding:8px 14px;cursor:pointer}.seg button[aria-selected=true]{background:#2a3577;font-weight:600}.seg i{font-style:normal;opacity:.7}
-.jt{width:100%;table-layout:auto}.jt td{vertical-align:top}.jt td small{display:block;color:var(--mut);font-weight:400;white-space:nowrap}.jt td.num b{white-space:nowrap}
+.jt{width:100%;table-layout:auto}.jt td{vertical-align:top}.jt td small.st{color:#e7b34a}.jt td small{display:block;color:var(--mut);font-weight:400;white-space:nowrap}.jt td.num b{white-space:nowrap}
 .jt .grp th{cursor:pointer;text-align:start;background:#141a33;padding:8px 10px;font-weight:600}.jt .grp th span+span{float:inline-end}.jt .grp th::before{content:"▾ ";opacity:.6}
 .jt .shut .grp th::before{content:"▸ "}.jt .shut tr:not(.grp){display:none}.showall{margin-top:8px;background:none;border:1px solid var(--line);color:inherit;border-radius:8px;padding:6px 12px;cursor:pointer;font:inherit}
 @media (max-width:640px){.jt td,.jt th{padding:6px 4px;font-size:13px}.jt td.nw{white-space:normal;width:5.5em}.jt td small{white-space:normal;max-width:9em;margin-inline-start:auto}}
+.gl{border-bottom:1px dotted currentColor;cursor:help}.glpop{position:fixed;z-index:50;max-width:290px;padding:10px 12px;border-radius:10px;background:#1d2340;border:1px solid #3a4270;color:#e6e8f2;font-size:13px;line-height:1.45;box-shadow:0 6px 24px rgba(0,0,0,.4)}
+.card .guard{margin:2px 0;font-size:13px;color:var(--fg)}.card .pub{margin:0 0 6px;font-size:12px;color:var(--mut)}.card .stale{margin:6px 0;padding:8px 10px;border-radius:8px;background:#2b2f40;color:#c9cbd6;font-size:13px}.card.stale{opacity:.6}.card.stale .stale{opacity:1}
 .card .an{margin:-2px 0 10px;font-size:13px;color:var(--mut);line-height:1.5}.card .an b{color:inherit;font-weight:600}.anbar{display:flex;height:6px;border-radius:3px;overflow:hidden;margin:4px 0;max-width:260px;background:#2a2f45}.anbar i{display:block}.anbar .b{background:#3ecf8e}.anbar .h{background:#8a90a6}.anbar .s{background:#ef5b5b}
 .slab{background:linear-gradient(135deg,#2a3577,#1a2350);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:18px}.slab .big{font-size:30px;line-height:1.15}.slab .big small{font-size:.6em;opacity:.8}.slab p{margin:4px 0 0;color:#c9d0e3}
 .reg{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:18px}.reg h3{font-size:22px}.reg p{margin:6px 0 0}
@@ -417,6 +467,70 @@ th{font-size:12px;color:var(--mut);font-weight:600;white-space:nowrap}
 .stack td{display:flow-root;border:0;padding:2px 0;padding-inline-start:7em;text-align:start}
 .stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--mut)}.stack td:empty{display:none}}
 """
+
+# Tap a dotted term to see what it means. Matched in the page text by the script below (first occurrence per block).
+GLOSSARY = {
+    "ru": {
+        "сила": "Оценка сигнала от 0 до 100: насколько согласны тренд цены и потоки денег в опционах. От 65 — сильный сигнал.",
+        "IV/HV": "Ожидаемая волатильность по ценам опционов (IV), делённая на фактическую за 20 дней (HV). Меньше 1 — опционы дешёвые относительно того, как акция реально двигается.",
+        "IV Rank": "Где сейчас IV относительно своего диапазона за накопленную историю: 0 — минимум, 100 — максимум. Высокий — опционы дорогие.",
+        "IV30": "Ожидаемая годовая волатильность по опционам около 30 дней. 40% — рынок ждёт типичного движения около ±11% за месяц.",
+        "OI": "Открытый интерес: сколько контрактов сейчас открыто. Рост OI значит, что в позицию зашли новые деньги.",
+        "Необычный объём": "Сегодня по контракту наторговали больше, чем открыто позиций (объём больше OI) — признак крупного нового входа.",
+        "Безубыток": "Цена акции к экспирации, при которой опцион окупает свою стоимость. Дальше — прибыль.",
+        "безубытка": "Цена акции к экспирации, при которой опцион окупает свою стоимость. Дальше — прибыль.",
+        "ожидаемое движение": "На сколько акция может сдвинуться до экспирации по ценам опционов (примерно 2 из 3 случаев укладываются в этот диапазон).",
+        "Ожид. движение": "На сколько акция может сдвинуться за горизонт идеи по ценам опционов (примерно 2 из 3 случаев укладываются в этот диапазон).",
+        "Тейк": "Цена опциона, на которой фиксируем прибыль.",
+        "Стоп": "Уровень, на котором закрываем идею с убытком, чтобы он не вырос.",
+        "Вероятность прибыли": "Шанс, что к экспирации акция окажется за безубытком, по ценам опционов.",
+        "Потенциал : риск": "Во сколько раз расстояние до цели больше расстояния до стопа.",
+        "SMA20": "Средняя цена закрытия за 20 дней. Цена выше неё — краткосрочный тренд вверх.",
+        "RSI": "Индикатор перегрева от 0 до 100: выше 70 — акция перекуплена, ниже 30 — перепродана, возможен откат или отскок.",
+        "IV crush": "После отчёта ожидаемая волатильность резко падает и опционы дешевеют, даже если акция двинулась в нужную сторону.",
+        "Режим паники": "VIX от 25 или S&P 500 на 7%+ ниже максимума за 3 месяца. В панике медвежьи идеи по тренду отключаются: исторически они проигрывали.",
+        "Средняя цель": "Средняя целевая цена аналитиков на 12 месяцев вперёд. Это прогноз на год, а не на ближайшие недели.",
+        "Не догонять": "Цена ушла от уровня, где идея публиковалась: входить сейчас — значит платить за уже прошедшее движение.",
+        "Put/Call": "Отношение путов к коллам. Выше 1 — ставок на падение больше, чем на рост.",
+    },
+    "en": {
+        "strength": "Signal score from 0 to 100: how well the price trend and option money flows agree. 65+ is strong.",
+        "IV/HV": "Implied volatility from option prices (IV) divided by the stock's actual 20-day volatility (HV). Below 1, options are cheap relative to how the stock really moves.",
+        "IV Rank": "Where IV sits in its range over the stored history: 0 is the low, 100 the high. High means expensive options.",
+        "OI": "Open interest: how many contracts are open. Rising OI means new money entered.",
+        "Unusual volume": "More contracts traded today than are open (volume above OI): a sign of a large new position.",
+        "Break-even": "The stock price at expiry at which the option pays back its cost. Beyond it is profit.",
+        "expected move": "How far the stock may move by expiry according to option prices (about 2 in 3 outcomes fall within it).",
+        "Expected move": "How far the stock may move over the idea's horizon according to option prices (about 2 in 3 outcomes fall within it).",
+        "Take-profit": "The option price at which the profit is taken.",
+        "Stop": "The level at which the idea is closed at a loss so the loss doesn't grow.",
+        "Chance of profit": "The odds, from option prices, that the stock ends beyond break-even at expiry.",
+        "Reward : risk": "How many times the distance to the target exceeds the distance to the stop.",
+        "SMA20": "The 20-day average close. Price above it means a short-term uptrend.",
+        "RSI": "Overheating gauge from 0 to 100: above 70 overbought, below 30 oversold — a pullback or bounce is possible.",
+        "IV crush": "After earnings implied volatility drops sharply and options lose value even if the stock moved the right way.",
+        "Panic regime": "VIX at 25+ or the S&P 500 7%+ below its 3-month high. Bearish trend ideas are off in a panic: historically they lost.",
+        "Mean target": "Analysts' average 12-month price target. A one-year forecast, not a call for the next few weeks.",
+        "Don't chase": "The price has moved away from where the idea was published: buying now pays for a move that already happened.",
+    },
+}
+
+GL_JS = """{
+const G=JSON.parse(document.getElementById('gl-data').textContent),keys=Object.keys(G).sort((a,b)=>b.length-a.length);
+const pop=document.createElement('div');pop.className='glpop';pop.hidden=true;document.body.appendChild(pop);
+const blocks=document.querySelectorAll('.card,.kv,.why,.slab,.note,.jt,.sub,.an');
+for(const blk of blocks){const done=new Set();const w=document.createTreeWalker(blk,NodeFilter.SHOW_TEXT,{acceptNode:n=>n.parentElement.closest('a,button,.gl,script,style,summary')?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT});
+ const nodes=[];while(w.nextNode())nodes.push(w.currentNode);
+ for(const n of nodes){for(const k of keys){if(done.has(k))continue;const i=n.nodeValue.indexOf(k);if(i<0)continue;
+  const pre=i?n.nodeValue[i-1]:' ',post=n.nodeValue[i+k.length]||' ';if(/[A-Za-zА-Яа-яЁё]/.test(pre)||/[A-Za-zА-Яа-яЁё]/.test(post)&&!/[а-яё]$/.test(k))continue;
+  const r=n.splitText(i);r.splitText(k.length);const s=document.createElement('span');s.className='gl';s.tabIndex=0;s.dataset.g=k;s.textContent=k;r.replaceWith(s);done.add(k);break}}}
+const hide=()=>{pop.hidden=true};
+document.addEventListener('click',e=>{const g=e.target.closest('.gl');if(!g){if(!e.target.closest('.glpop'))hide();return}
+ e.preventDefault();pop.textContent=G[g.dataset.g];pop.hidden=false;const r=g.getBoundingClientRect();
+ const x=Math.min(Math.max(8,r.left),innerWidth-pop.offsetWidth-8);pop.style.left=x+'px';
+ pop.style.top=(r.bottom+8+pop.offsetHeight>innerHeight?r.top-pop.offsetHeight-8:r.bottom+8)+'px'});
+addEventListener('scroll',hide,{passive:true});
+}"""
 
 # Tabs first: nothing in the falcon code below can ever break navigation.
 JS = """{
@@ -661,7 +775,7 @@ def render_html(b: dict, lang: str = "ru") -> str:
 </details>
 {f'<details class="more"><summary>{t("Ошибки загрузки", "Data errors")} ({len(b["errors"])})</summary><ul class="note">{errs}</ul></details>' if errs else ''}
 <p class="note">{t('Сгенерировано', 'Generated')} {E(b['generated'])} UTC · {E(b['provider'])}</p></main>
-<script>{JS}</script>{_counter(b)}</body></html>"""
+<script>{JS}</script><script type="application/json" id="gl-data">{json.dumps(GLOSSARY.get(_LANG, GLOSSARY["ru"]), ensure_ascii=False)}</script><script>{GL_JS}</script>{_counter(b)}</body></html>"""
     return page.replace("@@FAV@@", _fav())
 
 
@@ -684,7 +798,15 @@ def _jrow(rec, closed, hidden=False):
         dates = f"{_date(rec['as_of'])} → {t('до', 'by')} {_date(p.get('exit_by') or p.get('exp') or rec['as_of'])}"
         small = f"{_pct(r, 0)} · {t('сейчас', 'now')} {_n(rec.get('current'))}"
     cls = "" if r is None else ("up" if r > 0 else "dn")
-    return (f"<tr{' class=\'extra\' hidden' if hidden else ''}><td>{E(idea_label(rec))}</td><td class='nw'>{dates}</td>"
+    pub = p.get("published")
+    if pub:
+        from zoneinfo import ZoneInfo
+        md = _dt.datetime.fromisoformat(pub).astimezone(ZoneInfo("Europe/Madrid"))
+        dates += f"<small>{t('опубл.', 'publ.')} {md:%H:%M} {md.tzname()}</small>"
+    label = E(idea_label(rec))
+    if not closed and rec.get("stale"):
+        label += f"<small class='st'>⏸ {t('не догонять', 'do not chase') if rec['stale']['why'] != 'against' else t('ослабла', 'weakened')}</small>"
+    return (f"<tr{' class=\'extra\' hidden' if hidden else ''}><td>{label}</td><td class='nw'>{dates}</td>"
             f"<td class='num {cls}'><b>{_usd(rec.get('usd'))}</b><small>{small}</small></td></tr>")
 
 
@@ -1067,7 +1189,38 @@ def render_weekly(b: dict, lang: str | None = None) -> str:
                                          f"{len(wk)} closed, {sum(1 for x in us if x > 0)} winners, result {_usdp(sum(us), acc)}")
                + "\n" + t(f"лучшая {E(best['ticker'])} {_usd(best.get('usd'))} · худшая {E(worst['ticker'])} {_usd(worst.get('usd'))}",
                           f"best {E(best['ticker'])} {_usd(best.get('usd'))} · worst {E(worst['ticker'])} {_usd(worst.get('usd'))}"))
+        out += _postmortems(wk)
     return out + _breakdown(b.get("breakdown") or {}, b.get("portfolio") or 10000)
+
+
+PM_WHY = {
+    "own": ("собственное движение акции, не рынка", "the stock's own move, not the market's"),
+    "market": ("помог рост всего рынка", "the whole market helped"),
+    "flat": ("акция почти не двинулась", "the stock barely moved"),
+    "market_against": ("против идеи пошёл весь рынок", "the whole market went against the idea"),
+    "own_against": ("акция сама пошла против идеи", "the stock itself went against the idea"),
+}
+
+
+def _postmortems(wk: list[dict]) -> str:
+    """One line per closed trade: result, why it closed, what the stock and the market did; 3 best + 3 worst if many."""
+    xs = [c for c in wk if c.get("pm")]
+    if not xs:
+        return ""
+    xs = sorted(xs, key=lambda c: -(c.get("usd") or 0))
+    head = t("Разбор сделок", "Trade review")
+    if len(xs) > 8:
+        xs, head = xs[:3] + xs[-3:], t("Разбор: 3 лучшие и 3 худшие", "Review: 3 best and 3 worst")
+    L = ["", f"<b>{head}</b>"]
+    for c in xs:
+        pm = c["pm"]
+        why = t(*PM_WHY[pm["why"]])
+        if pm["why"] == "flat" and pm["option"] and (c.get("usd") or 0) <= 0:
+            why += t(" — опцион потерял на времени", " — the option lost to time decay")
+        L.append(f"{'✅' if (c.get('usd') or 0) > 0 else '❌'} {E(c['ticker'])} {_usd(c.get('usd'))} · {E(_exit_reason(c['exit_reason']))} · "
+                 + t(f"акция {_pct(pm['stock'], 1)} при рынке {_pct(pm['spy'], 1)}: {why}",
+                     f"stock {_pct(pm['stock'], 1)}, market {_pct(pm['spy'], 1)}: {why}"))
+    return "\n".join(L)
 
 
 KIND_TG = {"option": ("опционы до 2 нед.", "options ≤2 wks"), "option_long": ("опционы 2–5 нед.", "options 2–5 wks"),

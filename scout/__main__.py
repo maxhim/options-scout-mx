@@ -81,7 +81,54 @@ def bot_username(cfg: dict) -> str:
     return (cfg.get("telegram") or {}).get("bot_username") or "option_scout_bot"
 
 
-def deliver(texts: dict, test: bool, subs_path: Path):
+def poll(a, cfg):
+    """One pass over new bot messages: subscriptions as before, /check answered (owner only while tested)."""
+    from zoneinfo import ZoneInfo
+
+    from . import check, subscribers
+
+    token, owner = os.environ.get("TELEGRAM_TOKEN"), os.environ.get("TELEGRAM_CHAT_ID")
+    if not token:
+        print("no TELEGRAM_TOKEN")
+        return
+    path = ROOT / "data" / "subscribers.enc"
+    data = subscribers.load(path, token)
+    get_updates, send = subscribers.telegram_api(token)
+    other: list = []
+    log = subscribers.sync(token, data, send, get_updates, owner, other)
+    if log:
+        print("subscribers:", " ".join(log))
+    asks = [(cid, text) for cid, text, _ in other if text.split()[0].split("@")[0].lower() == "/check"]
+    if asks:
+        ny = dt.datetime.now(ZoneInfo("America/New_York"))
+        store = Store(Path(a.db), Path(a.db).with_name("scout-chains.db"))
+        prov = make_provider(a.provider, ny.date())
+        for cid, text in asks:
+            if not (owner and cid == str(owner)):
+                send(cid, "🔎 /check скоро будет доступен всем подписчикам.")
+                continue
+            if not check.allowed(data, cid, owner, ny.date().isoformat()):
+                send(cid, f"Лимит: {check.DAILY_LIMIT} проверок в день. Завтра снова.")
+                continue
+            filings, tk = [], check.parse(text)
+            if tk and os.environ.get("SEC_USER_AGENT"):
+                from . import sec
+                try:
+                    filings = sec.recent([tk], ny.date() - dt.timedelta(days=4)) or []
+                except Exception as ex:
+                    print("sec:", ex)
+            send(cid, check.answer(text, prov, store, cfg, ny.date(), filings))
+            print(f"check answered: {text.split()[1:2]}")
+    for cid, text, _ in other:
+        if text.split()[0].split("@")[0].lower() not in ("/check",):
+            send(cid, "Команды: /check ТИКЕР · /stop · /start")
+    subscribers.save(path, token, data)
+
+
+POLL = lambda cfg: bool((cfg.get("telegram") or {}).get("poll"))
+
+
+def deliver(texts: dict, test: bool, subs_path: Path, consume: bool = True):
     """Test runs go to the owner only; real runs to every subscriber in their language."""
     from . import subscribers
 
@@ -90,8 +137,9 @@ def deliver(texts: dict, test: bool, subs_path: Path):
         if texts:
             notify.telegram(texts["ru"], notify.site_url("ru"))
         return None, None
-    # subscribers are synced on every real run, even when there is nothing to send
-    data = subscribers.run_sync(subs_path) or {}
+    # subscribers are synced on every real run, even when there is nothing to send, unless the 5-minute poll
+    # (python -m scout poll) reads the bot's messages: then only one of them may consume Telegram updates
+    data = (subscribers.run_sync(subs_path) if consume else subscribers.run_load(subs_path)) or {}
     if not texts:
         return 0, data
     n = notify.broadcast(texts, subscribers.recipients(data, os.environ.get("TELEGRAM_CHAT_ID")))
@@ -156,6 +204,10 @@ def main():
     c.add_argument("--window", action="store_true", help="timer guard: Monday 8:30-11:00 Madrid, once a day")
     c.add_argument("--test", action="store_true", help="owner only")
     c.add_argument("--notify", action="store_true")
+    po = sub.add_parser("poll", help="read the bot's messages: /start, /stop, /check (every 5 minutes, cron-job.org)")
+    po.add_argument("--provider", default=os.environ.get("SCOUT_PROVIDER", "yfinance"))
+    po.add_argument("--db", default=str(ROOT / "data" / "scout.db"))
+    po.add_argument("--config")
     d = sub.add_parser("demo")
     d.add_argument("--days", type=int, default=40)
     d.add_argument("--end", default=dt.date.today().isoformat())
@@ -196,9 +248,13 @@ def main():
         texts = {lang: report.render_week({"week": wk}, lang) for lang in ("ru", "en")}
         print(texts["ru"])
         if a.notify and texts["ru"]:
-            n, _ = deliver(texts, a.test, ROOT / "data" / "subscribers.enc")
+            n, _ = deliver(texts, a.test, ROOT / "data" / "subscribers.enc", not POLL(cfg))
             if not a.test:
                 store.mark_alerted(key, [("WEEK", "calendar")])
+        return
+
+    if a.cmd == "poll":
+        poll(a, cfg)
         return
 
     if a.cmd == "backtest":
@@ -291,12 +347,12 @@ def main():
                 store.mark_alerted(brief["as_of"], [(x["row"]["ticker"], x["kind"]) for x in brief["new_ideas"]])
             alerts = {lang: report.render_alert(brief, f"{ny:%H:%M}", lang) for lang in ("ru", "en")}
             print(alerts["ru"] or "intraday: nothing new")
-            n, subs = deliver(alerts, a.test, subs_path) if a.notify else (None, None)
+            n, subs = deliver(alerts, a.test, subs_path, not POLL(cfg)) if a.notify else (None, None)
             if not a.test:
                 record_run(store, brief, "alert", n, subs, Path(a.out), subs_path)
             return
         print(texts["ru"])
-        n, subs = deliver(texts, a.test, subs_path) if a.notify else (None, None)
+        n, subs = deliver(texts, a.test, subs_path, not POLL(cfg)) if a.notify else (None, None)
         if not a.test:
             record_run(store, brief, "preopen" if a.preopen else "brief", n, subs, Path(a.out), subs_path)
     else:

@@ -808,3 +808,65 @@ def test_analyst_backtest_has_no_lookahead(tmp_path):
     out = backtest.run_analysts(bars, acts, tmp_path, log=lambda *_: None, holds=(5,))
     sigs = {r["signal"] for r in out["Сигналы · 5 дн. (опцион 7 к.д.)"]}
     assert "analysts cut (net <= -2), short" in sigs and (tmp_path / "analysts.md").exists()
+
+
+def test_check_command(tmp_path):
+    from scout import check, subscribers
+    assert check.parse("/check fslr") == "FSLR" and check.parse("/check $brk.b") == "BRK.B" and check.parse("/check") is None
+    assert check.parse("/check 123") is None
+    data = {}
+    assert all(check.allowed(data, "7", "1", "2026-12-07") for _ in range(5)) and not check.allowed(data, "7", "1", "2026-12-07")
+    assert check.allowed(data, "7", "1", "2026-12-08") and check.allowed(data, "1", "1", "2026-12-07")   # new day; owner unlimited
+    store = Store(tmp_path / "c.db")
+    d = dt.date(2026, 11, 20)
+    pv = DemoProvider(d)
+    txt = check.answer("/check " + CFG["universe"]["tickers"][0], pv, store, CFG, d)
+    assert txt.startswith("🔎 <b>") and "Направление:" in txt and "не инвестиционный совет" in txt
+    assert "не нашёл" in check.render("ZZZZ", None, store, CFG, d)
+    # the poll hands every other command over; /start still subscribes
+    sent, other = [], []
+    ups = [{"update_id": 5, "message": {"chat": {"id": 1, "type": "private"}, "text": "/check NVDA", "from": {}}},
+           {"update_id": 6, "message": {"chat": {"id": 2, "type": "private"}, "text": "/start", "from": {}}}]
+    data = {"offset": 0, "subs": {}}
+    subscribers.sync("t", data, lambda c, x: sent.append(c), lambda off: ups, "1", other)
+    assert other == [("1", "/check NVDA", {})] and "2" in data["subs"] and data["offset"] == 7
+
+
+def test_entry_guard_and_stale():
+    p = {"type": "option", "right": "call", "entry": 1.0, "underlying": 150.0, "em_pct": 0.06}
+    g = ideas.guard(p)
+    assert g == {"entry_max": 1.1, "lo": 147.0, "hi": 153.0}
+    assert ideas.stale(p, 151.0, 1.05) is None
+    assert ideas.stale(p, 154.0, 1.05)["why"] == "ahead" and ideas.stale(p, 146.0, 0.8)["why"] == "against"
+    assert ideas.stale(p, 151.0, 1.2)["why"] == "price"
+    put = dict(p, right="put")
+    assert ideas.stale(put, 154.0)["why"] == "against" and ideas.stale(put, 146.0)["why"] == "ahead"
+    st = {"type": "stock", "side": "bear", "entry": 100.0, "target_pct": 0.09}
+    assert ideas.guard(st) == {"entry_max": None, "lo": 97.0, "hi": 103.0} and ideas.stale(st, 96.0)["why"] == "ahead"
+    report._set("ru")
+    assert report._guard_line(p) == "Входить не дороже $1.10 · идея актуальна, пока акция $147.00–153.00"
+    assert "Не догонять: акция уже $154.00" in report._stale_note(ideas.stale(p, 154.0), p)
+    assert report._pub("2026-12-04T16:02+00:00", "2026-12-04") == "опубликовано 17:02 CET (11:02 NY)"
+    assert report._pub("2026-07-01T15:02+00:00", "2026-07-02").startswith("опубликовано 01.07 17:02 CEST")
+
+
+def test_postmortem_lines():
+    from scout import journal
+    closes = {"2026-11-25": 100.0, "2026-11-26": 104.0, "2026-11-27": 109.0}
+    spy = {"2026-11-25": 600.0, "2026-11-26": 606.0, "2026-11-27": 618.0}
+    short = {"ticker": "MRVL", "as_of": "2026-11-25", "exit_date": "2026-11-27", "side": "bear", "result_r": -0.14,
+             "exit_reason": "стоп", "usd": -140.0, "plan": {"type": "stock"}}
+    pm = journal.postmortem(short, closes, spy)
+    assert abs(pm["stock"] - 0.09) < 1e-9 and abs(pm["spy"] - 0.03) < 1e-9 and pm["why"] == "own_against"
+    call = {"ticker": "UPS", "as_of": "2026-11-25", "exit_date": "2026-11-27", "side": "bull", "result_r": 1.0,
+            "exit_reason": "тейк", "usd": 250.0, "plan": {"type": "option", "right": "call"}}
+    assert journal.postmortem(call, closes, spy)["why"] == "own"
+    flat = dict(call, result_r=-0.6, usd=-60.0, exit_reason="экспирация")
+    assert journal.postmortem(flat, {"2026-11-25": 100.0, "2026-11-27": 100.5}, spy)["why"] == "flat"
+    report._set("ru")
+    wk = [dict(short, pm=pm), dict(call, pm=journal.postmortem(call, closes, spy))]
+    txt = report._postmortems(wk)
+    assert "✅ UPS +$250" in txt and "акция +9.0% при рынке +3.0%: собственное движение акции, не рынка" in txt
+    assert "❌ MRVL −$140 · стоп · акция +9.0% при рынке +3.0%: акция сама пошла против идеи" in txt
+    many = report._postmortems([dict(call, ticker=f"T{i}", usd=float(i), pm=wk[1]["pm"]) for i in range(10)])
+    assert "3 лучшие и 3 худшие" in many and many.count("\n") == 7

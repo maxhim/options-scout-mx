@@ -374,3 +374,44 @@ def tags(m: dict, sc: dict, lang: str = "ru") -> str:
     if m.get("earnings_in_window"):
         out.append(f"earnings in {m['earnings_days']}d" if en else f"отчёт через {m['earnings_days']} дн.")
     return ", ".join(out[:3])
+
+
+# ---------------------------------------------------------------- entry guard: when an idea is no longer worth taking
+
+ENTRY_SLACK = 0.10     # an option bought more than 10% above the idea's price moves the break-even too far
+RANGE_SHARE = 1 / 3    # the stock may move a third of the expected move either way before the idea is stale
+
+
+def guard(plan: dict) -> dict | None:
+    """{"entry_max", "lo", "hi"}: buy the option no higher than entry_max (stocks: none), and only while the
+    stock is between lo and hi. Works for old plans too: everything is derived from the plan itself."""
+    if plan.get("type") in ("option", "spread"):
+        u, em = plan.get("underlying"), plan.get("em_pct")
+        if not u or not em:
+            return None
+        mv = u * em * RANGE_SHARE
+        return {"entry_max": round(plan["entry"] * (1 + ENTRY_SLACK), 2), "lo": round(u - mv, 2), "hi": round(u + mv, 2)}
+    if plan.get("type") == "stock":
+        u, tp = plan.get("entry"), plan.get("target_pct")
+        if not u or not tp:
+            return None
+        mv = u * tp * RANGE_SHARE
+        return {"entry_max": None, "lo": round(u - mv, 2), "hi": round(u + mv, 2)}
+    return None
+
+
+def stale(plan: dict, spot: float | None, opt_px: float | None = None) -> dict | None:
+    """Why an earlier idea should not be chased now: the stock left the range (ran ahead or turned against the idea)
+    or the option costs more than its entry limit. None while it is still valid."""
+    g = guard(plan)
+    if not g or spot is None:
+        return None
+    up = (plan.get("right") == "call") if plan.get("type") in ("option", "spread") else (plan.get("side") == "bull")
+    why = None
+    if spot > g["hi"]:
+        why = "ahead" if up else "against"
+    elif spot < g["lo"]:
+        why = "against" if up else "ahead"
+    elif g["entry_max"] and opt_px is not None and opt_px > g["entry_max"]:
+        why = "price"
+    return {"why": why, "spot": spot, "opt": opt_px, **g} if why else None

@@ -19,6 +19,7 @@ universe:
 
 telegram:
   bot_username: option_scout_bot   # запасной вариант: движок сам спрашивает имя бота у Telegram
+  poll: true               # сообщения боту (/start, /stop, /check) читает только poll.yml раз в 5 минут (cron-job.org)
 
 journal:                   # как журнал считает деньги: один модельный счёт на все сделки
   portfolio_usd: 10000     # стартовый счёт

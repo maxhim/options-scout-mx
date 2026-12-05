@@ -1,0 +1,63 @@
+name: telegram-poll
+
+# Сообщения боту: /start, /stop, /check ТИКЕР. Запускает cron-job.org раз в 5 минут в торговые часы.
+# Если новых сообщений нет, выходит за несколько секунд, ничего не устанавливая.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: telegram-poll
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Any new messages?
+        id: peek
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+        run: |
+          # unconfirmed updates stay on Telegram's side until the next getUpdates with a higher offset
+          if curl -s "https://api.telegram.org/bot${TELEGRAM_TOKEN}/getUpdates?limit=1&timeout=0" | grep -q '"update_id"'; then
+            echo "new=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "no new messages"
+          fi
+      - if: steps.peek.outputs.new == 'true'
+        uses: actions/checkout@v4
+      - if: steps.peek.outputs.new == 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - if: steps.peek.outputs.new == 'true'
+        run: pip install -r requirements.txt
+      # yesterday's option chains (for the open-interest change), read only
+      - if: steps.peek.outputs.new == 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: data/scout-chains.db
+          key: chains-poll-${{ github.run_id }}
+          restore-keys: chains-
+      - if: steps.peek.outputs.new == 'true'
+        name: Answer
+        env:
+          SCOUT_PROVIDER: ${{ vars.SCOUT_PROVIDER || 'yfinance' }}
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python -m scout poll
+      - if: steps.peek.outputs.new == 'true'
+        name: Save subscribers
+        run: |
+          git config user.name "scout-bot"
+          git config user.email "scout-bot@users.noreply.github.com"
+          git add data/subscribers.enc
+          git commit -m "poll $(date -u +%F-%H%M)" || exit 0
+          for i in 1 2 3; do git pull --rebase -q && git push -q && exit 0; sleep 5; done
+          exit 1

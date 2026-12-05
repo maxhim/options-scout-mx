@@ -32,6 +32,84 @@ def backfill_regime(store, provider, cfg: dict, log=print):
         log(f"regime backfilled: {rec['ticker']} {rec['kind']} {d} -> {'panic' if st['panic'] else 'calm'}")
 
 
+def analyze(t: str, as_of: D, provider, store, cfg: dict, bars: list[dict] | None, spy_r20, open_exps: dict, open_tk: set,
+            universe_info: dict | None = None, log=print, save: bool = True):
+    """Full signals and idea plans for one ticker: (row, chain snapshot, last bar) or None when its options are too thin.
+    Used by the daily scan and by /check (save=False: nothing is written to the database)."""
+    iso = as_of.isoformat()
+    scan_max = cfg["signals"]["scan_dte_max"]
+    market = cfg.get("market", [])
+    modes = list(cfg["options"].get("modes") or {"short": None})
+    uni = cfg.get("universe", {})
+    bars = bars or provider.history(t, 300)
+    if len(bars) < 30:
+        raise RuntimeError("мало истории цен")
+    exps = [e for e in provider.expirations(t) if 0 <= _dte(e, as_of) <= scan_max]
+    exps = sorted(set(exps) | {e for e in open_exps.get(t, ()) if _dte(e, as_of) >= 0})
+    px = bars[-1]["close"]
+    # stale pre-split strikes (e.g. a 1800 put on a $78 stock) poison flow and volume signals
+    chains = {e: [r for r in provider.chain(t, e) if 0.2 * px <= r["strike"] <= 5 * px] for e in exps}
+    flat = [r for c in chains.values() for r in c]
+    snap = {r["symbol"]: r for r in flat}
+    atm_oi = sum(r["oi"] for r in flat if abs(r["strike"] / px - 1) <= 0.1)
+    if t not in market and t not in open_tk and atm_oi < uni.get("min_option_oi", 0):
+        if universe_info is not None:
+            universe_info["dropped"] += 1
+            universe_info["deep"] -= 1
+        log(f"{t}: options too thin (OI near the money {atm_oi})")
+        return None
+    split = provider.recent_split(t)
+    pd = store.prev_date(t, iso)
+    prev = store.chain_on(t, pd) if pd else None
+    earn = None if t in market else (str(cfg.get("earnings", {}).get(t) or "") or provider.earnings_date(t))
+    m = signals.compute(t, as_of, bars, chains, prev, store.iv_history(t, iso), earn, cfg)
+    if t not in market:  # observed only, not in the score yet: the journal tests it first
+        try:
+            m.update(provider.short_interest(t) or {})
+        except Exception as ex:
+            log(f"{t}: short interest: {ex}")
+        try:
+            m.update(analysts.consensus(provider.analyst_consensus(t),
+                                        store.metrics_before(t, (as_of - dt.timedelta(days=7)).isoformat())))
+        except Exception as ex:
+            log(f"{t}: analysts: {type(ex).__name__}: {ex}")
+    m["rs20"] = (m["ret20"] - spy_r20) if (m.get("ret20") is not None and spy_r20 is not None and t != "SPY") else None
+    if split:
+        m["split"] = split
+        if pd is None or pd < split[0]:  # yesterday's OI is in pre-split contracts: no valid comparison
+            m.update(flow_bias=0.0, confirmed_bias=0.0, confirmed=[], has_prev=False)
+    if save:
+        store.save_chain(iso, t, flat)
+        store.save_metrics(iso, t, {k: v for k, v in m.items() if k not in ("em",)})
+    sc = ideas.score(m, cfg)
+    row = {"ticker": t, "market": t in market, "watch": t in cfg["watchlist"], "m": m, "s": sc,
+           "sector": sectors.group(t)}
+    if t not in market:
+        row["tiers_by_mode"], row["rebound_by_mode"] = {}, {}
+        for mode in modes:
+            mc = ideas.mode_cfg(cfg, mode)
+            tiers = ideas.build_option_tiers(m, sc, chains, as_of, mc)
+            row["tiers_by_mode"][mode] = {k: (p, ideas.option_score(sc, p)) for k, (p, _) in tiers.items() if p}
+            if mode == modes[0]:
+                row["option_why"] = next((w for _, w in tiers.values() if w), "")
+            row.setdefault("why_by_mode", {})[mode] = {k: w for k, (p, w) in tiers.items() if not p}
+            rb_plan, rb_score, _ = ideas.build_rebound(m, sc, chains, as_of, mc)
+            if rb_plan:
+                row["rebound_by_mode"][mode] = (rb_plan, rb_score)
+        row["option_tiers"] = row["tiers_by_mode"][modes[0]]
+        allt = [v for tm in row["tiers_by_mode"].values() for v in tm.values()]
+        best = max(allt, key=lambda v: v[1], default=None)
+        row["option"], row["option_score"] = (best[0], best[1]) if best else (None, 0)
+        if best:
+            row["option_why"] = ""
+        if modes[0] in row["rebound_by_mode"]:
+            row["rebound"], row["rebound_score"] = row["rebound_by_mode"][modes[0]]
+        row["stock"] = ideas.build_stock(m, sc, cfg, as_of)
+        row["why"] = ideas.tags(m, sc)
+        row["why_en"] = ideas.tags(m, sc, "en")
+    return row, snap, bars[-1]
+
+
 def run(as_of: D, provider, store, cfg: dict, log=print, record: bool = True) -> dict:
     iso = as_of.isoformat()
     scan_max = cfg["signals"]["scan_dte_max"]
@@ -86,71 +164,11 @@ def run(as_of: D, provider, store, cfg: dict, log=print, record: bool = True) ->
     # ---- stage 2: option chains and full signals for the shortlist
     for t in deep:
         try:
-            bars = all_bars.get(t) or provider.history(t, 300)
-            if len(bars) < 30:
-                raise RuntimeError("мало истории цен")
-            bars_today[t] = bars[-1]
-            exps = [e for e in provider.expirations(t) if 0 <= _dte(e, as_of) <= scan_max]
-            exps = sorted(set(exps) | {e for e in open_exps.get(t, ()) if _dte(e, as_of) >= 0})
-            px = bars[-1]["close"]
-            # stale pre-split strikes (e.g. a 1800 put on a $78 stock) poison flow and volume signals
-            chains = {e: [r for r in provider.chain(t, e) if 0.2 * px <= r["strike"] <= 5 * px] for e in exps}
-            flat = [r for c in chains.values() for r in c]
-            chains_today[t] = {r["symbol"]: r for r in flat}
-            atm_oi = sum(r["oi"] for r in flat if abs(r["strike"] / px - 1) <= 0.1)
-            if t not in market and t not in open_tk and atm_oi < uni.get("min_option_oi", 0):
-                universe_info["dropped"] += 1
-                universe_info["deep"] -= 1
-                log(f"{t}: options too thin (OI near the money {atm_oi})")
+            res = analyze(t, as_of, provider, store, cfg, all_bars.get(t), spy_r20, open_exps, open_tk, universe_info, log)
+            if res is None:
                 continue
-            split = provider.recent_split(t)
-            pd = store.prev_date(t, iso)
-            prev = store.chain_on(t, pd) if pd else None
-            earn = None if t in market else (str(cfg.get("earnings", {}).get(t) or "") or provider.earnings_date(t))
-            m = signals.compute(t, as_of, bars, chains, prev, store.iv_history(t, iso), earn, cfg)
-            if t not in market:  # observed only, not in the score yet: the journal tests it first
-                try:
-                    m.update(provider.short_interest(t) or {})
-                except Exception as ex:
-                    log(f"{t}: short interest: {ex}")
-                try:
-                    m.update(analysts.consensus(provider.analyst_consensus(t),
-                                                store.metrics_before(t, (as_of - dt.timedelta(days=7)).isoformat())))
-                except Exception as ex:
-                    log(f"{t}: analysts: {type(ex).__name__}: {ex}")
-            m["rs20"] = (m["ret20"] - spy_r20) if (m.get("ret20") is not None and spy_r20 is not None and t != "SPY") else None
-            if split:
-                m["split"] = split
-                if pd is None or pd < split[0]:  # yesterday's OI is in pre-split contracts: no valid comparison
-                    m.update(flow_bias=0.0, confirmed_bias=0.0, confirmed=[], has_prev=False)
-            store.save_chain(iso, t, flat)
-            store.save_metrics(iso, t, {k: v for k, v in m.items() if k not in ("em",)})
-            sc = ideas.score(m, cfg)
-            row = {"ticker": t, "market": t in market, "watch": t in cfg["watchlist"], "m": m, "s": sc,
-                   "sector": sectors.group(t)}
-            if t not in market:
-                row["tiers_by_mode"], row["rebound_by_mode"] = {}, {}
-                for mode in modes:
-                    mc = ideas.mode_cfg(cfg, mode)
-                    tiers = ideas.build_option_tiers(m, sc, chains, as_of, mc)
-                    row["tiers_by_mode"][mode] = {k: (p, ideas.option_score(sc, p)) for k, (p, _) in tiers.items() if p}
-                    if mode == modes[0]:
-                        row["option_why"] = next((w for _, w in tiers.values() if w), "")
-                    row.setdefault("why_by_mode", {})[mode] = {k: w for k, (p, w) in tiers.items() if not p}
-                    rb_plan, rb_score, _ = ideas.build_rebound(m, sc, chains, as_of, mc)
-                    if rb_plan:
-                        row["rebound_by_mode"][mode] = (rb_plan, rb_score)
-                row["option_tiers"] = row["tiers_by_mode"][modes[0]]
-                allt = [v for tm in row["tiers_by_mode"].values() for v in tm.values()]
-                best = max(allt, key=lambda v: v[1], default=None)
-                row["option"], row["option_score"] = (best[0], best[1]) if best else (None, 0)
-                if best:
-                    row["option_why"] = ""
-                if modes[0] in row["rebound_by_mode"]:
-                    row["rebound"], row["rebound_score"] = row["rebound_by_mode"][modes[0]]
-                row["stock"] = ideas.build_stock(m, sc, cfg, as_of)
-                row["why"] = ideas.tags(m, sc)
-                row["why_en"] = ideas.tags(m, sc, "en")
+            row, chains_today[t], bars_today[t] = res
+            sc = row["s"]
             rows.append(row)
             log(f"{t:6} dir={sc['direction']:+.2f} opt={row.get('option_score', 0):.0f} stk={sc['stock_score']:.0f}"
                 + (f"  opt: {row['option_why']}" if row.get("option_why") else ""))
@@ -211,7 +229,9 @@ def run(as_of: D, provider, store, cfg: dict, log=print, record: bool = True) ->
     picked = {r["ticker"] for r in opt} | {r["ticker"] for r in stk}
     near = sorted([r for r in names if r["ticker"] not in picked and (r.get("option") or r.get("stock"))],
                   key=rank_key(lambda r: max(r.get("option_score", 0), r["s"]["stock_score"])))[:3]
-    opened = {(rec["ticker"], rec["kind"]): rec["as_of"] for rec in store.open_recs()}
+    open_recs = {(rec["ticker"], rec["kind"]): rec for rec in store.open_recs()}
+    opened = {k: rec["as_of"] for k, rec in open_recs.items()}
+    now_utc = dt.datetime.now(dt.timezone.utc).isoformat(timespec="minutes")
     new_ideas = []
     long_kind = lambda base, r: base + ("_long" if r.get("mode") == "long" else "")
     for base, lst, key in (("option", opt, "option"), ("stock", stk, "stock"), ("rebound", rebounds, "option")):
@@ -221,10 +241,19 @@ def run(as_of: D, provider, store, cfg: dict, log=print, record: bool = True) ->
             r[f"{key}_open_since"] = since
             if since is None:
                 sc_ = r["s"]["stock_score"] if kind == "stock" else r["option_score"]
+                r[key] = dict(r[key], published=now_utc)
                 if record:  # the track record keeps only the pre-close brief's ideas; the regime is kept for the breakdown
                     store.add_rec(iso, r["ticker"], kind, r["s"]["side"], sc_, r["s"]["driver"],
                                   dict(r[key], regime="panic" if panic["panic"] else "calm"))
                 new_ideas.append({"kind": kind, "row": r, "score": sc_})
+            else:  # a repeat: the published idea is what counts; is it still worth taking at today's prices?
+                rp = open_recs[(r["ticker"], kind)]["plan"]
+                r[f"{key}_rec"] = rp
+                px = None
+                if rp.get("symbol"):
+                    q = chains_today.get(r["ticker"], {}).get(rp["symbol"])
+                    px = q and (q["ask"] or mid(q["bid"], q["ask"], q["last"]))
+                r[f"{key}_stale"] = ideas.stale(rp, r["m"]["price"], px)
 
     avoid = []
     for r in names:
@@ -251,11 +280,25 @@ def run(as_of: D, provider, store, cfg: dict, log=print, record: bool = True) ->
                     cur = cur - mid(r2["bid"], r2["ask"], r2["last"]) if r2 else None
         elif t in bars_today:
             cur = bars_today[t]["close"]
-        open_view.append({**rec, "current": cur, "pnl": journal.pnl(rec, cur)})
+        spot = (bars_today.get(t) or {}).get("close")
+        ask = None
+        if p.get("symbol"):
+            q = chains_today.get(t, {}).get(p["symbol"])
+            ask = q and (q["ask"] or cur)
+        open_view.append({**rec, "current": cur, "pnl": journal.pnl(rec, cur), "spot": spot,
+                          "stale": ideas.stale(p, spot, ask)})
 
     store.prune_chains(3)
     store.commit()
     closed = store.closed_recs()
+    week_closed = [c for c in closed if c["exit_date"] >= (as_of - dt.timedelta(days=as_of.weekday())).isoformat()]
+    for c in week_closed:   # plain-words reason for the Friday recap: what the stock and the market did meanwhile
+        try:
+            bars = all_bars.get(c["ticker"]) or provider.history(c["ticker"], 60)
+            c["pm"] = journal.postmortem(c, {b["date"]: b["close"] for b in bars},
+                                         {b["date"]: b["close"] for b in (all_bars.get("SPY") or [])})
+        except Exception as ex:
+            log(f"postmortem {c['ticker']}: {ex}")
     spy_closes = {b["date"]: b["close"] for b in (all_bars.get("SPY") or [])}
     for x in closed + closed_today:
         x["usd"] = journal.usd(x, x["result_r"], cfg)
@@ -268,7 +311,7 @@ def run(as_of: D, provider, store, cfg: dict, log=print, record: bool = True) ->
         "scanner": sorted(names, key=lambda r: -max(r.get("option_score", 0), r["s"]["stock_score"])),
         "open": [o for o in open_view if o["as_of"] < iso], "closed_today": closed_today, "new_ideas": new_ideas, "recorded": record, "rebounds": rebounds,
         "breakdown": journal.breakdown(closed),
-        "week_closed": [c for c in closed if c["exit_date"] >= (as_of - dt.timedelta(days=as_of.weekday())).isoformat()],
+        "week_closed": week_closed,
         "stats_all": journal.stats(closed), "stats_30": journal.stats(closed, since30),
         "money_30": journal.money([c for c in closed if c["exit_date"] >= since30],
                                   [o for o in open_view if o["as_of"] < iso], spy_closes, cfg, iso),
