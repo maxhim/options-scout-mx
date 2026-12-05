@@ -213,6 +213,7 @@ def main():
     bt.add_argument("--config")
     bt.add_argument("--notify", action="store_true")
     bt.add_argument("--analysts", action="store_true", help="analyst revision momentum instead of the price signals")
+    bt.add_argument("--exits", action="store_true", help="exit rules (take-profit, stop, time) on the brief's trend ideas")
     c = sub.add_parser("calendar", help="the week calendar to Telegram (Monday 9:00 Madrid)")
     c.add_argument("--provider", default=os.environ.get("SCOUT_PROVIDER", "yfinance"))
     c.add_argument("--db", default=str(ROOT / "data" / "scout.db"))
@@ -282,7 +283,10 @@ def main():
         tickers = list(dict.fromkeys(cfg["universe"]["tickers"] + cfg.get("watchlist", [])))
         bars = prov.history_many(tickers + ["SPY", "QQQ", "^GSPC", "^VIX"], 100_000, period=a.period)
         out = Path(a.out) / dt.date.today().isoformat()
-        if a.analysts:
+        if a.exits:
+            backtest.run_exits(bars, out)
+            name = "exits.md"
+        elif a.analysts:
             acts = {}
             for t in tickers:
                 try:

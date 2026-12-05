@@ -6,9 +6,9 @@ on:
   workflow_dispatch:
     inputs:
       task:
-        description: "backtest: ценовые сигналы на истории · analysts: импульс пересмотров аналитиков"
+        description: "backtest: ценовые сигналы на истории · analysts: импульс пересмотров аналитиков · exits: правила выхода"
         type: choice
-        options: [backtest, analysts]
+        options: [backtest, analysts, exits]
         default: backtest
       period:
         description: "глубина истории"
@@ -42,8 +42,11 @@ jobs:
           TASK: ${{ inputs.task }}
         run: |
           case "$PERIOD" in 5y|7y|10y|max) ;; *) echo "bad period"; exit 1;; esac
-          if [ "$TASK" = analysts ]; then python -m scout backtest --period "$PERIOD" --analysts
-          else python -m scout backtest --period "$PERIOD"; fi
+          case "$TASK" in
+            analysts) python -m scout backtest --period "$PERIOD" --analysts ;;
+            exits) python -m scout backtest --period "$PERIOD" --exits ;;
+            *) python -m scout backtest --period "$PERIOD" ;;
+          esac
       - name: Save results
         env:
           TASK: ${{ inputs.task }}

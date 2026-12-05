@@ -35,7 +35,7 @@ _erf = np.frompyfunc(math.erf, 1, 1)
 
 
 def _ncdf(x):
-    return 0.5 * (1.0 + _erf(np.asarray(x, dtype=float) / math.sqrt(2.0)).astype(float))
+    return 0.5 * (1.0 + np.asarray(_erf(np.asarray(x, dtype=float) / math.sqrt(2.0)), dtype=float))
 
 
 def atm_premium(iv, t=7 / 365, r=0.04):
@@ -397,3 +397,165 @@ def run_analysts(bars: dict[str, list[dict]], actions: dict[str, list[dict]], ou
     (out / "analysts.md").write_text("".join(md), encoding="utf-8")
     (out / "analysts.json").write_text(json.dumps(summary, ensure_ascii=False, default=str, indent=1), encoding="utf-8")
     return summary
+
+
+# ---------------------------------------------------------------- exits: which take-profit / stop / time rule keeps more
+
+def bs_call(s, k, t, iv, r=0.04):
+    """Black-Scholes call value (vectorized over s)."""
+    s = np.asarray(s, dtype=float)
+    if t <= 0:
+        return np.maximum(s - k, 0.0)
+    d1 = (np.log(s / k) + (r + 0.5 * iv ** 2) * t) / (iv * math.sqrt(t))
+    return s * _ncdf(d1) - k * math.exp(-r * t) * _ncdf(d1 - iv * math.sqrt(t))
+
+
+def bs_put(s, k, t, iv, r=0.04):
+    return bs_call(s, k, t, iv, r) - np.asarray(s, dtype=float) + k * math.exp(-r * t)
+
+
+STOCK_RULES = {
+    # name: (target in expected moves, stop in expected moves, trailing stop in ATRs, max days, break-even after half target)
+    "сейчас: цель 1σ, стоп σ/2 (≥1 ATR), 10 дн.": (1.0, 0.5, None, 10, False),
+    "без цели и стопа, 10 дн.": (None, None, None, 10, False),
+    "цель 1σ, стоп σ/2, 5 дн.": (1.0, 0.5, None, 5, False),
+    "цель 1σ, стоп σ/2, 20 дн.": (1.0, 0.5, None, 20, False),
+    "цель 1.5σ, стоп σ/2, 20 дн.": (1.5, 0.5, None, 20, False),
+    "цель 0.5σ, стоп σ/2, 10 дн.": (0.5, 0.5, None, 10, False),
+    "цель 1σ, стоп в безубыток после ½ цели": (1.0, 0.5, None, 10, True),
+    "плавающий стоп 2 ATR, без цели, 20 дн.": (None, None, 2.0, 20, False),
+    "плавающий стоп 1.5 ATR + цель 1.5σ, 20 дн.": (1.5, None, 1.5, 20, False),
+}
+
+OPTION_RULES = {
+    # name: (take-profit on premium, stop on premium, max days)  — an ATM option of about 4 weeks
+    "сейчас: тейк +100%, стоп −50%, 10 дн.": (1.0, -0.5, 10),
+    "тейк +50%, стоп −50%, 10 дн.": (0.5, -0.5, 10),
+    "тейк +50%, без стопа, 10 дн.": (0.5, None, 10),
+    "тейк +100%, без стопа, 10 дн.": (1.0, None, 10),
+    "тейк +30%, стоп −30%, 10 дн.": (0.3, -0.3, 10),
+    "без тейка и стопа, 10 дн.": (None, None, 10),
+    "без тейка и стопа, 5 дн.": (None, None, 5),
+    "тейк +100%, стоп −50%, 15 дн.": (1.0, -0.5, 15),
+}
+
+
+def exit_entries(p: pd.DataFrame, gap: int = 5) -> pd.DataFrame:
+    """Trend ideas as the brief gives them (bears off in a panic), at most one per ticker every `gap` days."""
+    ex_bear = (p["rsi"] < 30) | (p["ret5"] < -2 * p["em5"])
+    ex_bull = (p["rsi"] > 70) | (p["ret5"] > 2 * p["em5"])
+    lo = (p["trend"] >= 0.6) & (p["rs20"] > 0.02) & ~ex_bull
+    sh = (p["trend"] <= -0.6) & (p["rs20"] < -0.02) & ~ex_bear & ~p["panic"]
+    e = p[lo | sh].copy()
+    e["side"] = np.where(lo[lo | sh], 1, -1)
+    e = e.sort_values(["ticker", "date"])
+    keep, last = [], {}
+    days = {d: i for i, d in enumerate(sorted(p["date"].unique()))}
+    for i, (tk, d) in enumerate(zip(e["ticker"], e["date"])):
+        k = days[d]
+        if tk not in last or k - last[tk] >= gap:
+            keep.append(i)
+            last[tk] = k
+    return e.iloc[keep]
+
+
+def simulate_exits(e: pd.DataFrame, bars: dict[str, list[dict]]):
+    """Each entry through every rule. Prices: next days' highs/lows for stock exits (stop first when both are hit
+    the same day), closes for options. Entry at the signal day's close."""
+    hist = {t: pd.DataFrame(bs).set_index("date")[["high", "low", "close"]] for t, bs in bars.items() if bs}
+    out = []
+    for r in e.itertuples(index=False):
+        h = hist.get(r.ticker)
+        if h is None or r.date not in h.index:
+            continue
+        i0 = h.index.get_loc(r.date)
+        path = h.iloc[i0 + 1:i0 + 21]
+        if len(path) < 20:
+            continue
+        s0, d = h["close"].iloc[i0], r.side
+        w = h.iloc[max(0, i0 - 14):i0 + 1]
+        pc = w["close"].shift(1)
+        tr = pd.concat([w["high"] - w["low"], (w["high"] - pc).abs(), (w["low"] - pc).abs()], axis=1).max(axis=1).iloc[1:]
+        atr = float(tr.mean()) if len(tr) else s0 * 0.02
+        vol = max(r.hv20, 0.15) if not np.isnan(r.hv20) else 0.3
+        base = {"date": r.date, "ticker": r.ticker, "side": d, "period": "in-sample" if r.date <= IS_END else "out-of-sample"}
+        # stocks
+        for name, (tg, sp, trail, days, be) in STOCK_RULES.items():
+            mv = s0 * vol * math.sqrt(10 / 252)
+            tgt = s0 + d * tg * mv if tg else None
+            stop_d = max(sp * mv, atr) if sp else None
+            stop = s0 - d * stop_d if stop_d else None
+            best, res, held = s0, None, days
+            for j in range(days):
+                hh, ll, cc = path["high"].iloc[j], path["low"].iloc[j], path["close"].iloc[j]
+                fav, adv = (hh, ll) if d > 0 else (ll, hh)
+                if trail:
+                    best = max(best, fav) if d > 0 else min(best, fav)
+                    tstop = best - d * trail * atr
+                    stop = tstop if stop is None else (max(stop, tstop) if d > 0 else min(stop, tstop))
+                if stop is not None and (adv - stop) * d <= 0:
+                    res, held = (stop / s0 - 1) * d, j + 1
+                    break
+                if tgt is not None and (fav - tgt) * d >= 0:
+                    res, held = (tgt / s0 - 1) * d, j + 1
+                    break
+                if be and tg and (fav - (s0 + d * tg * mv / 2)) * d >= 0:
+                    stop = s0 if stop is None else (max(stop, s0) if d > 0 else min(stop, s0))
+            if res is None:
+                res = (path["close"].iloc[days - 1] / s0 - 1) * d
+            out.append({**base, "kind": "акции", "rule": name, "ret": res, "days": held})
+        # options: an at-the-money option of 28 calendar days, bought with a 5% spread, sold with 5% off
+        iv = max(vol, 0.15) * IV_MULT
+        f = bs_call if d > 0 else bs_put
+        p0 = float(f(s0, s0, 28 / 365, iv)) * (1 + SPREAD)
+        vals = [float(f(path["close"].iloc[j], s0, max(28 - (j + 1) * 7 / 5, 0) / 365, iv)) * (1 - SPREAD) for j in range(20)]
+        for name, (tp, sp, days) in OPTION_RULES.items():
+            res, held = None, days
+            for j in range(days):
+                rj = vals[j] / p0 - 1
+                if sp is not None and rj <= sp:
+                    res, held = rj, j + 1
+                    break
+                if tp is not None and rj >= tp:
+                    res, held = rj, j + 1
+                    break
+            if res is None:
+                res = vals[days - 1] / p0 - 1
+            out.append({**base, "kind": "опционы", "rule": name, "ret": res, "days": held})
+    return pd.DataFrame(out)
+
+
+def exit_stats(x: pd.DataFrame, by: list[str]) -> pd.DataFrame:
+    rows = []
+    for k, g in x.groupby(by, sort=False):
+        k = k if isinstance(k, tuple) else (k,)
+        daily = g.groupby("date")["ret"].mean()
+        t = daily.mean() / daily.std(ddof=1) * math.sqrt(len(daily)) if len(daily) > 2 and daily.std(ddof=1) > 0 else np.nan
+        rows.append(dict(zip(by, k)) | {"сделок": len(g), "средний %": g["ret"].mean() * 100, "медиана %": g["ret"].median() * 100,
+                                         "в плюсе %": (g["ret"] > 0).mean() * 100, "дней в сделке": g["days"].mean(), "t": t})
+    return pd.DataFrame(rows)
+
+
+def run_exits(bars: dict[str, list[dict]], out: Path, log=print) -> dict:
+    out.mkdir(parents=True, exist_ok=True)
+    p = regimes(panel(bars, 10))
+    e = exit_entries(p)
+    log(f"exits: {len(e)} entries")
+    x = simulate_exits(e, bars)
+    md = [f"# Бэктест: правила выхода · {dt.date.today()}\n",
+          f"Идеи по тренду, как в брифе (медвежьи в панике отключены), не чаще раза в 5 дней на тикер: {len(e)} входов. "
+          "Акции: выход по максимумам/минимумам дня, при касании цели и стопа в один день считается стоп. "
+          "Опционы: опцион на деньгах на 4 недели, оценка по Блэку — Шоулзу от закрытий, спред 5% на входе и выходе. "
+          "«Средний %» — к цене входа (для опционов — к премии). |t| > 2 — разница заметна.\n"]
+    sections = {}
+    for kind in ("акции", "опционы"):
+        g = x[x["kind"] == kind]
+        sections[f"{kind}: все годы"] = exit_stats(g, ["rule"])
+        sections[f"{kind}: до и после {IS_END}"] = exit_stats(g, ["rule", "period"])
+        sections[f"{kind}: лонги и шорты"] = exit_stats(g.assign(сторона=np.where(g["side"] > 0, "лонг", "шорт")), ["rule", "сторона"])
+    for k, v in sections.items():
+        md.append(f"\n## {k}\n\n" + _md(v))
+    (out / "exits.md").write_text("".join(md), encoding="utf-8")
+    (out / "exits.json").write_text(json.dumps({k: v.to_dict(orient="records") for k, v in sections.items()},
+                                               ensure_ascii=False, default=str, indent=1), encoding="utf-8")
+    return sections

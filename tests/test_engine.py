@@ -939,3 +939,18 @@ def test_lab_records_and_closes_like_the_journal(tmp_path):
     html = admin.body(store, {"subs": {}}, "1", {}, CFG)
     assert "Лаборатория" in html and "Сжатие шортов" in html and "Исследования" in html
     assert "<table>" in admin.md_html("# T\nтекст\n| a | b |\n|---|---|\n| 1 | x |\n")
+
+
+def test_exit_rules_backtest(tmp_path):
+    from scout import backtest
+    pv = DemoProvider(dt.date(2026, 11, 20))
+    tk = CFG["universe"]["tickers"][:15] + ["SPY", "QQQ", "^GSPC", "^VIX"]
+    bars = pv.history_many(tk, 300)
+    sec = backtest.run_exits(bars, tmp_path, log=lambda *_: None)
+    st = sec["акции: все годы"]
+    assert len(st) == len(backtest.STOCK_RULES) and (st["сделок"] > 0).all()
+    op = sec["опционы: все годы"]
+    assert len(op) == len(backtest.OPTION_RULES) and op["средний %"].notna().all()
+    assert (tmp_path / "exits.md").exists()
+    # a put loses when the stock rises; values are sane
+    assert backtest.bs_put(110, 100, 0.05, 0.3) < backtest.bs_put(90, 100, 0.05, 0.3)
