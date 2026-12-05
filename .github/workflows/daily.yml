@@ -87,7 +87,7 @@ jobs:
         run: |
           git config user.name "scout-bot"
           git config user.email "scout-bot@users.noreply.github.com"
-          git add data/scout.db reports/ config.yaml
+          git add data/scout.db data/brief.json data/brief.txt reports/ config.yaml
           git add data/subscribers.enc 2>/dev/null || true
           git rm -q --cached --ignore-unmatch data/scout-chains.db
           git commit -m "brief $(date -u +%F-%H%M)" || echo "nothing to commit"

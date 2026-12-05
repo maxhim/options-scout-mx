@@ -655,7 +655,7 @@ def _filings_html(fs):
     head = (f"<h2 style='margin-top:28px'>{t('Раскрытия компаний', 'Company disclosures')}</h2>"
             f"<p class='sub'>{t('Официальные сообщения SEC (8-K) по нашему списку за 4 дня: смена руководства, крупные сделки, инциденты. ❗ — важное.', 'Official SEC filings (8-K) on our list, last 4 days: management changes, big deals, incidents. ❗ = important.')}</p>")
     if fs is None:
-        return head + f"<p class='empty'>{t('Источник SEC сейчас недоступен.', 'The SEC source is unavailable right now.')}</p>"
+        return head + f"<p class='empty'>{t('Данные о раскрытиях сейчас недоступны.', 'Filings are unavailable right now.')}</p>"
     if not fs:
         return head + f"<p class='empty'>{t('Новых раскрытий нет.', 'No new filings.')}</p>"
     rows = "".join(f"<div class='ev'><span class='when'>{E(f['date'][8:10])}.{E(f['date'][5:7])}</span>"
@@ -807,7 +807,7 @@ def render_html(b: dict, lang: str = "ru") -> str:
 <p><b>{t('Чего сигналы не знают', 'What the signals cannot know')}</b>{t('Рост OI не показывает, кто купил, а кто продал. Верить стоит статистике журнала после 50–100 закрытых идей. Аналитика, не инвестиционный совет.', 'Rising open interest does not show who bought and who sold. Trust the track record only after 50–100 closed ideas. Analytics, not investment advice.')}</p>
 </details>
 {f'<details class="more"><summary>{t("Ошибки загрузки", "Data errors")} ({len(b["errors"])})</summary><ul class="note">{errs}</ul></details>' if errs else ''}
-<p class="note">{t('Сгенерировано', 'Generated')} {E(b['generated'])} UTC · {E(b['provider'])}</p></main>
+</main>
 <script>{JS}</script><script type="application/json" id="gl-data">{json.dumps(GLOSSARY.get(_LANG, GLOSSARY["ru"]), ensure_ascii=False)}</script><script>{GL_JS}</script>{_counter(b)}</body></html>"""
     return page.replace("@@FAV@@", _fav())
 
@@ -1176,9 +1176,9 @@ def render_text(b: dict, weekly: bool = False, lang: str = "ru") -> str:
                    "🌅 <i>Ранковий бриф до відкриття: ціни вчорашнього закриття, опціони ще не котируються. "
                    "У журнал не записується — журнал веде лише бриф перед закриттям.</i>"))
     elif b.get("off_hours"):
-        L.append(t("⚠️ <i>Запуск вне торговой сессии: цены и котировки опционов Yahoo могут отличаться от вечернего брифа.</i>",
-                   "⚠️ <i>Run outside market hours: Yahoo prices and option quotes may differ from the evening brief.</i>",
-                   "⚠️ <i>Запуск поза торговою сесією: ціни й котирування опціонів Yahoo можуть відрізнятися від вечірнього брифу.</i>"))
+        L.append(t("⚠️ <i>Запуск вне торговой сессии: цены и котировки опционов могут отличаться от вечернего брифа.</i>",
+                   "⚠️ <i>Run outside market hours: prices and option quotes may differ from the evening brief.</i>",
+                   "⚠️ <i>Запуск поза торговою сесією: ціни й котирування опціонів можуть відрізнятися від вечірнього брифу.</i>"))
     ev = _tg_today_events(b)
     if ev:
         L.append(ev)

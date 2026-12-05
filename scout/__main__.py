@@ -47,9 +47,12 @@ def write_outputs(brief: dict, out: Path, dated=True, weekly=False):
                         "reasons": r["s"]["reasons"]} for r in brief["options"]]
     slim["stocks"] = [{"ticker": r["ticker"], "score": r["s"]["stock_score"], "plan": r["stock"],
                        "reasons": r["s"]["reasons"]} for r in brief["stocks"]]
-    (out / "brief.json").write_text(json.dumps(slim, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
+    # the raw brief stays out of the public site (it names the data source): kept with the data, not the pages
+    raw = ROOT / "data" if Path(out).resolve() == (ROOT / "reports").resolve() else None
     texts = {lang: report.render_text(brief, weekly=weekly, lang=lang) for lang in ("ru", "en", "uk")}
-    (out / "brief.txt").write_text(texts["ru"], encoding="utf-8")
+    if raw:
+        (raw / "brief.json").write_text(json.dumps(slim, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
+        (raw / "brief.txt").write_text(texts["ru"], encoding="utf-8")
     return texts, slim
 
 

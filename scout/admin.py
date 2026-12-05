@@ -78,16 +78,42 @@ def md_html(md: str) -> str:
     return "".join(out)
 
 
+NOTES = {   # the takeaway of each report, written when it was read; the tables are below it
+    "summary.md": ("Ценовые сигналы на истории",
+                   "Ценовые сигналы дают ±0.1–0.3% в неделю против средней бумаги списка: преимущество небольшое. "
+                   "Шорты по тренду в панике: −1.3% в неделю, 44% в плюсе → правило паники (медвежьи идеи отключаются). "
+                   "Внедрено 30.11."),
+    "analysts.md": ("Пересмотры аналитиков",
+                    "Повышения целей ничего не дают: рынок отыгрывает их сразу. После понижения акция 1–2 недели отстаёт "
+                    "на 0.3–0.6% (t≈2). Лонг по тренду при понижениях отстаёт почти на 1% за 2 недели. "
+                    "Только наблюдение: строка аналитиков в карточке, на силу не влияет."),
+    "exits.md": ("Правила выхода",
+                 "Лонги по акциям: цель 1.5σ на 20 дней лучше прежней (+0.96% против +0.60% за сделку, оба периода). "
+                 "Шорты по акциям в минусе при любых правилах. Опционы: стоп −50% вредит; путы по тренду ≈ −15% за сделку. "
+                 "Внедрено 05.12: путы убраны в лабораторию, у опционов нет стопа, лонги 1.5σ / 20 дней."),
+}
+
+
+def md_sections(md: str) -> str:
+    """A report split at its ## headers, each one folded."""
+    head, *secs = md.split("\n## ")
+    intro = md_html("\n".join(head.splitlines()[1:]))
+    return intro + "".join(f"<details class=sub><summary>{E(x.splitlines()[0])}</summary>{md_html(chr(10).join(x.splitlines()[1:]))}</details>"
+                           for x in secs)
+
+
 def research_html() -> str:
-    """The latest report of each kind from research/backtest/<date>/*.md, newest first, folded."""
+    """The latest report of each kind (research/backtest/<date>/*.md): the takeaway first, the tables folded."""
     seen, parts = set(), []
     for d in sorted((ROOT / "research" / "backtest").glob("*"), reverse=True):
         for f in sorted(d.glob("*.md")):
             if f.name in seen:
                 continue
             seen.add(f.name)
-            title = f.read_text(encoding="utf-8").splitlines()[0].lstrip("# ").strip()
-            parts.append(f"<details><summary>{E(title)}</summary>{md_html(f.read_text(encoding='utf-8'))}</details>")
+            name, note = NOTES.get(f.name, (f.read_text(encoding="utf-8").splitlines()[0].lstrip("# "), ""))
+            parts.append(f"<div class=card><div class=ch><b>{E(name)}</b><span class=m>{E(d.name)}</span></div>"
+                         + (f"<p class=v>{E(note)}</p>" if note else "")
+                         + f"<details><summary>Таблицы</summary>{md_sections(f.read_text(encoding='utf-8'))}</details></div>")
     return "".join(parts) or "<p class=m>Отчётов пока нет.</p>"
 
 
@@ -97,19 +123,21 @@ def lab_html(store, cfg) -> str:
     _set("ru")
     acc = journal.portfolio(cfg)
     sm = lab.summary(store, cfg)
-    cards, rows = [], []
+    parts = ["<p class=m>Экспериментальные стратегии на живом рынке: те же правила выхода и размер позиций, что в журнале. "
+             "Пользователи их не видят. В бриф стратегия попадает только по твоему решению.</p>"]
     for k, (name, rule) in lab.STRATEGIES.items():
         x = sm[k]
-        res = f"{'+' if x['usd'] >= 0 else '−'}${abs(x['usd']):,.0f} ({x['usd'] / acc * 100:+.1f}% счёта)" if x["n"] else "—"
-        cards.append(f"<div><small>{E(name)}</small><b>{res}</b><span>закрыто {x['n']}, в плюсе {x['win']} · открыто {len(x['open'])}</span></div>")
-        rows.append(f"<h3>{E(name)}</h3><p class=m>{E(rule)}</p>")
-        trs = "".join(f"<tr><td>{E(idea_label(r))}</td><td>{E(r['as_of'])}</td><td>открыта</td><td class=n>—</td></tr>" for r in x["open"])
-        trs += "".join(f"<tr><td>{E(idea_label(r))}</td><td>{E(r['as_of'])} → {E(r['exit_date'])}</td><td>{E(r['exit_reason'] or '')}</td>"
-                       f"<td class=n>{journal.usd(r, r['result_r'], cfg):+,.0f}$ ({_pct(r['result_r'])})</td></tr>" for r in x["closed"])
-        rows.append(f"<div class=t><table><tr><th>Идея</th><th>Даты</th><th>Итог</th><th class=n>$</th></tr>{trs}</table></div>" if trs
-                    else "<p class=m>Пока ни одной идеи.</p>")
-    return (f"<p class=m>Экспериментальные стратегии на живом рынке: те же правила выхода и размер позиций, что в журнале. "
-            f"Пользователи их не видят.</p><div class=k>{''.join(cards)}</div>{''.join(rows)}")
+        res = (f"{'+' if x['usd'] >= 0 else '−'}${abs(x['usd']):,.0f} <small>({x['usd'] / acc * 100:+.1f}% счёта)</small>" if x["n"] else "—")
+        trs = "".join(f"<tr><td>{E(idea_label(r))}</td><td>{E(r['as_of'][5:])}</td><td>открыта</td><td class=n>—</td></tr>" for r in x["open"])
+        trs += "".join(f"<tr><td>{E(idea_label(r))}</td><td>{E(r['as_of'][5:])} → {E(r['exit_date'][5:])}</td><td>{E(r['exit_reason'] or '')}</td>"
+                       f"<td class=n>{journal.usd(r, r['result_r'], cfg):+,.0f}$</td></tr>" for r in x["closed"])
+        table = (f"<details><summary>Сделки ({len(x['open'])} откр. · {x['n']} закр.)</summary><div class=t><table>"
+                 f"<tr><th>Идея</th><th>Даты</th><th>Итог</th><th class=n>$</th></tr>{trs}</table></div></details>" if trs
+                 else "<p class=m>Пока ни одной идеи.</p>")
+        parts.append(f"<div class=card><div class=ch><b>{E(name)}</b><span class=big>{res}</span></div>"
+                     f"<p class=m>закрыто {x['n']}, в плюсе {x['win']} · открыто {len(x['open'])}</p>"
+                     f"<p class=v>{E(rule)}</p>{table}</div>")
+    return "".join(parts)
 
 
 def body(store, subs: dict | None, owner: str | None, links: dict, cfg: dict | None = None) -> str:
@@ -145,20 +173,23 @@ def body(store, subs: dict | None, owner: str | None, links: dict, cfg: dict | N
         f"<td class=n>{'—' if r['delivered'] is None else r['delivered']}</td><td>{E(r['regime'] or '')}{vix_s(r)}</td></tr>"
         for r in runs)
     lk = " · ".join(f'<a href="{E(u)}" target="_blank" rel="noopener">{E(n)}</a>' for n, u in links.items() if u)
-    return f"""<h1>Falco Scout · админка</h1><p class=m>Обновлено {dt.datetime.now(MAD):%d.%m.%Y %H:%M} (Мадрид) · {lk}</p>
-<div class=k><div><small>Подписчики</small><b>{len(others)}</b><span>ru {by_lang['ru']} · uk {by_lang['uk']} · en {by_lang['en']} · +{new7} за 7 дней</span></div>
-<div><small>Запусков записано</small><b>{len(runs)}</b><span>последний {(_local(runs[0]['ts']) if runs else '—')}</span></div>
+    tbl = lambda head, rows: f"<div class=t><table><tr>{head}</tr>{rows}</table></div>"
+    overview = (f"""<div class=k><div><small>Подписчики</small><b>{len(others)}</b><span>ru {by_lang['ru']} · uk {by_lang['uk']} · en {by_lang['en']} · +{new7} за 7 дней</span></div>
 <div><small>Идеи в журнале</small><b>{len(opened)} / {len(closed)}</b><span>открыто / закрыто</span></div>
-<div><small>Итог 30 дней</small><b>{_pct(st30['all']['avg_r']) if st30['all']['n'] else '—'}</b><span>{st30['all']['n']} закрыто{f", {st30['all']['win'] * 100:.0f}% в плюсе" if st30['all']['n'] else ''}</span></div></div>
-<h2>Лаборатория</h2>{lab_html(store, cfg or {})}
-<h2>Исследования</h2>{research_html()}
-<h2>Подписчики</h2>{f'<div class=t><table><tr><th>Кто</th><th>Язык</th><th>С</th></tr>{sub_rows}</table></div>' if sub_rows else '<p class=m>Пока никого, кроме тебя.</p>'}
-{f'<h2>Рост подписчиков</h2><div class=t><table><tr><th>Дата</th><th class=n>Всего</th></tr>{"".join(growth)}</table></div>' if growth else ''}
-<h2>Запуски</h2><p class=m>Режим: brief — вечерний или ручной бриф, alert — дневной алерт. Отбор: проверено → ликвидных → полный разбор.</p>
-{f'<div class=t><table><tr><th>Когда</th><th>Режим</th><th class=n>Идеи о+а</th><th class=n>Отбор</th><th class=n>Ошибки</th><th class=n>Доставлено</th><th>Рынок</th></tr>{run_rows}</table></div>' if run_rows else '<p class=m>Запусков ещё не было.</p>'}
-<h2>Журнал по секторам</h2>{f'<div class=t><table><tr><th>Сектор</th><th class=n>Идей</th><th class=n>В плюсе</th><th class=n>Средний</th></tr>{sector_rows}</table></div>' if sector_rows else '<p class=m>Пока нет закрытых идей.</p>'}
-{f'<h2>Журнал по сигналам</h2><div class=t><table><tr><th>Сигнал</th><th class=n>Идей</th><th class=n>В плюсе</th><th class=n>Средний</th></tr>{driver_rows}</table></div>' if driver_rows else ''}"""
-
+<div><small>Последний запуск</small><b>{(_local(runs[0]['ts']) if runs else '—')}</b><span>{E(runs[0]['mode']) if runs else ''}</span></div></div>"""
+        + "<h2>Журнал по секторам</h2>" + (tbl("<th>Сектор</th><th class=n>Идей</th><th class=n>В плюсе</th><th class=n>Средний</th>", sector_rows) if sector_rows else "<p class=m>Пока нет закрытых идей.</p>")
+        + ("<h2>Журнал по сигналам</h2>" + tbl("<th>Сигнал</th><th class=n>Идей</th><th class=n>В плюсе</th><th class=n>Средний</th>", driver_rows) if driver_rows else ""))
+    subs_tab = ((tbl("<th>Кто</th><th>Язык</th><th>С</th>", sub_rows) if sub_rows else "<p class=m>Пока никого, кроме тебя.</p>")
+                + ("<h2>Рост</h2>" + tbl("<th>Дата</th><th class=n>Всего</th>", "".join(growth)) if growth else ""))
+    runs_tab = ("<p class=m>brief — вечерний бриф, alert — дневной алерт. Отбор: проверено → ликвидных → полный разбор.</p>"
+                + (tbl("<th>Когда</th><th>Режим</th><th class=n>Идеи о+а</th><th class=n>Отбор</th><th class=n>Ошибки</th><th class=n>Дост.</th><th>Рынок</th>", run_rows)
+                   if run_rows else "<p class=m>Запусков ещё не было.</p>"))
+    tabs = [("ov", "Обзор", overview), ("lab", "Лаборатория", lab_html(store, cfg or {})), ("res", "Исследования", research_html()),
+            ("sub", "Подписчики", subs_tab), ("run", "Запуски", runs_tab)]
+    nav = "".join(f"<button data-tab='{k}'{' class=on' if n == 0 else ''}>{E(name)}</button>" for n, (k, name, _) in enumerate(tabs))
+    panes = "".join(f"<section id='{k}'{'' if n == 0 else ' hidden'}>{html_}</section>" for n, (k, _, html_) in enumerate(tabs))
+    return (f"<h1>Falco Scout · админка</h1><p class=m>Обновлено {dt.datetime.now(MAD):%d.%m.%Y %H:%M} (Мадрид) · {lk}</p>"
+            f"<nav class=tabs>{nav}</nav>{panes}")
 
 PAGE = """<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><title>Falco Scout · админка</title><style>
@@ -167,12 +198,19 @@ main{max-width:980px;margin:0 auto;padding:24px 16px 48px}h1{font-size:24px;marg
 .m{color:#8b95ad;margin:0 0 8px}a{color:#7c8cff}
 .k{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin-top:14px}
 .k div{background:#121a2e;border:1px solid #222c45;border-radius:12px;padding:12px}.k small{display:block;color:#8b95ad;font-size:12px;text-transform:uppercase}
-.k b{display:block;font-size:24px}.k span{color:#8b95ad;font-size:13px}
+.k b{display:block;font-size:22px}.k span{color:#8b95ad;font-size:13px}
 .t{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:6px 8px;border-bottom:1px solid #222c45;text-align:left}th{color:#8b95ad;font-weight:600}
 .n{text-align:right;white-space:nowrap}form{display:flex;gap:8px;margin-top:30vh;justify-content:center}
 input,button{font:inherit;padding:10px 12px;border-radius:10px;border:1px solid #222c45;background:#121a2e;color:#e8ecf4}
 button{background:#f5a524;color:#141006;border:0;font-weight:700;cursor:pointer}#err{color:#f87171;text-align:center}
-</style></head><body><main id="app"><form id="f"><input id="p" type="password" placeholder="Пароль" autocomplete="current-password" autofocus>
+.tabs{position:sticky;top:0;z-index:5;display:flex;gap:6px;overflow-x:auto;padding:10px 0;margin:10px 0 6px;background:#0b1020;border-bottom:1px solid #222c45}
+.tabs button{flex:0 0 auto;background:#121a2e;color:#c9d0e0;border:1px solid #222c45;border-radius:999px;padding:7px 14px;font-weight:600}
+.tabs button.on{background:#f5a524;color:#141006;border-color:#f5a524}
+.card{background:#121a2e;border:1px solid #222c45;border-radius:14px;padding:14px 16px;margin:12px 0}
+.ch{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}.ch b{font-size:16px}.big{font-size:20px;font-weight:700}
+.v{margin:8px 0;padding:10px 12px;border-left:3px solid #f5a524;background:#0f1628;border-radius:6px;line-height:1.55}
+.card details{background:transparent;border:0;padding:0;margin:8px 0 0}details.sub{margin:6px 0 6px 10px}
+td{vertical-align:top}</style></head><body><main id="app"><form id="f"><input id="p" type="password" placeholder="Пароль" autocomplete="current-password" autofocus>
 <button>Открыть</button></form><p id="err"></p></main>
 <script>
 const D=@@DATA@@;
@@ -183,7 +221,10 @@ document.getElementById('f').addEventListener('submit',async e=>{e.preventDefaul
   const base=await crypto.subtle.importKey('raw',enc.encode(document.getElementById('p').value),'PBKDF2',false,['deriveKey']);
   const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:b64(D.salt),iterations:D.iter,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['decrypt']);
   const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(D.iv)},key,b64(D.ct));
-  document.getElementById('app').innerHTML=new TextDecoder().decode(pt);
+  const app=document.getElementById('app');app.innerHTML=new TextDecoder().decode(pt);
+  app.addEventListener('click',ev=>{const b=ev.target.closest('.tabs button');if(!b)return;
+   for(const x of app.querySelectorAll('.tabs button'))x.classList.toggle('on',x===b);
+   for(const p of app.querySelectorAll('section'))p.hidden=p.id!==b.dataset.tab;window.scrollTo(0,0)});
  }catch(x){err.textContent='Неверный пароль'}});
 </script></body></html>"""
 
