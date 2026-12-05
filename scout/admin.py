@@ -16,6 +16,7 @@ from . import journal, sectors
 
 E = html.escape
 ITER = 600_000
+SALT = b"falco-scout-admin-v1"
 MAD = ZoneInfo("Europe/Madrid")
 
 
@@ -24,7 +25,9 @@ def encrypt(plain: str, password: str) -> dict:
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
     from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 
-    salt, iv = os.urandom(16), os.urandom(12)
+    # a fixed salt keeps the derived key the same from one build to the next, so a browser that chose
+    # "remember on this device" keeps opening new versions; it changes only with the password
+    salt, iv = SALT, os.urandom(12)
     key = PBKDF2HMAC(algorithm=hashes.SHA256(), length=32, salt=salt, iterations=ITER).derive(password.encode())
     ct = AESGCM(key).encrypt(iv, plain.encode(), None)
     b64 = lambda x: base64.b64encode(x).decode()
@@ -189,7 +192,7 @@ def body(store, subs: dict | None, owner: str | None, links: dict, cfg: dict | N
     nav = "".join(f"<button data-tab='{k}'{' class=on' if n == 0 else ''}>{E(name)}</button>" for n, (k, name, _) in enumerate(tabs))
     panes = "".join(f"<section id='{k}'{'' if n == 0 else ' hidden'}>{html_}</section>" for n, (k, _, html_) in enumerate(tabs))
     return (f"<h1>Falco Scout · админка</h1><p class=m>Обновлено {dt.datetime.now(MAD):%d.%m.%Y %H:%M} (Мадрид) · {lk}</p>"
-            f"<nav class=tabs>{nav}</nav>{panes}")
+            f"<nav class=tabs>{nav}<button id=logout>Выйти</button></nav>{panes}")
 
 PAGE = """<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><title>Falco Scout · админка</title><style>
@@ -200,8 +203,9 @@ main{max-width:980px;margin:0 auto;padding:24px 16px 48px}h1{font-size:24px;marg
 .k div{background:#121a2e;border:1px solid #222c45;border-radius:12px;padding:12px}.k small{display:block;color:#8b95ad;font-size:12px;text-transform:uppercase}
 .k b{display:block;font-size:22px}.k span{color:#8b95ad;font-size:13px}
 .t{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:6px 8px;border-bottom:1px solid #222c45;text-align:left}th{color:#8b95ad;font-weight:600}
-.n{text-align:right;white-space:nowrap}form{display:flex;gap:8px;margin-top:30vh;justify-content:center}
+.n{text-align:right;white-space:nowrap}form{display:flex;flex-wrap:wrap;gap:8px;margin-top:30vh;justify-content:center}
 input,button{font:inherit;padding:10px 12px;border-radius:10px;border:1px solid #222c45;background:#121a2e;color:#e8ecf4}
+label.rm{flex-basis:100%;text-align:center;color:#8b95ad;font-size:13px}#logout{background:#121a2e;color:#c9d0e0;border:1px solid #222c45;padding:4px 10px;font-weight:600;margin-left:8px}
 button{background:#f5a524;color:#141006;border:0;font-weight:700;cursor:pointer}#err{color:#f87171;text-align:center}
 .tabs{position:sticky;top:0;z-index:5;display:flex;gap:6px;overflow-x:auto;padding:10px 0;margin:10px 0 6px;background:#0b1020;border-bottom:1px solid #222c45}
 .tabs button{flex:0 0 auto;background:#121a2e;color:#c9d0e0;border:1px solid #222c45;border-radius:999px;padding:7px 14px;font-weight:600}
@@ -210,21 +214,35 @@ button{background:#f5a524;color:#141006;border:0;font-weight:700;cursor:pointer}
 .ch{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}.ch b{font-size:16px}.big{font-size:20px;font-weight:700}
 .v{margin:8px 0;padding:10px 12px;border-left:3px solid #f5a524;background:#0f1628;border-radius:6px;line-height:1.55}
 .card details{background:transparent;border:0;padding:0;margin:8px 0 0}details.sub{margin:6px 0 6px 10px}
-td{vertical-align:top}</style></head><body><main id="app"><form id="f"><input id="p" type="password" placeholder="Пароль" autocomplete="current-password" autofocus>
-<button>Открыть</button></form><p id="err"></p></main>
+td{vertical-align:top}</style></head><body><main id="app"><form id="f" method="post" action="#"><input type="text" name="username" autocomplete="username" value="falco-admin" hidden readonly>
+<input id="p" name="password" type="password" placeholder="Пароль" autocomplete="current-password" autofocus>
+<button>Открыть</button><label class=rm><input id="rm" type="checkbox" checked> Запомнить на этом устройстве</label></form><p id="err"></p></main>
 <script>
-const D=@@DATA@@;
+const D=@@DATA@@, K='falco-admin-key';
 const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const toB64=b=>btoa(String.fromCharCode(...new Uint8Array(b)));
+async function open_(key){
+ const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(D.iv)},key,b64(D.ct));
+ const app=document.getElementById('app');app.innerHTML=new TextDecoder().decode(pt);
+ app.addEventListener('click',ev=>{
+  if(ev.target.closest('#logout')){try{localStorage.removeItem(K)}catch(e){}location.reload();return}
+  const b=ev.target.closest('.tabs button');if(!b)return;
+  for(const x of app.querySelectorAll('.tabs button'))x.classList.toggle('on',x===b);
+  for(const p of app.querySelectorAll('section'))p.hidden=p.id!==b.dataset.tab;window.scrollTo(0,0)});
+}
+(async()=>{let raw=null;try{raw=localStorage.getItem(K)}catch(e){}
+ if(!raw)return;
+ try{await open_(await crypto.subtle.importKey('raw',b64(raw),'AES-GCM',false,['decrypt']))}
+ catch(x){try{localStorage.removeItem(K)}catch(e){}}   // the password changed: ask again
+})();
 document.getElementById('f').addEventListener('submit',async e=>{e.preventDefault();
  const err=document.getElementById('err');err.textContent='Проверяю…';
  try{const enc=new TextEncoder();
   const base=await crypto.subtle.importKey('raw',enc.encode(document.getElementById('p').value),'PBKDF2',false,['deriveKey']);
-  const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:b64(D.salt),iterations:D.iter,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['decrypt']);
-  const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(D.iv)},key,b64(D.ct));
-  const app=document.getElementById('app');app.innerHTML=new TextDecoder().decode(pt);
-  app.addEventListener('click',ev=>{const b=ev.target.closest('.tabs button');if(!b)return;
-   for(const x of app.querySelectorAll('.tabs button'))x.classList.toggle('on',x===b);
-   for(const p of app.querySelectorAll('section'))p.hidden=p.id!==b.dataset.tab;window.scrollTo(0,0)});
+  const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:b64(D.salt),iterations:D.iter,hash:'SHA-256'},base,{name:'AES-GCM',length:256},true,['decrypt']);
+  const remember=document.getElementById('rm').checked;   // read before the form is replaced
+  await open_(key);
+  if(remember){try{localStorage.setItem(K,toB64(await crypto.subtle.exportKey('raw',key)))}catch(x){}}
  }catch(x){err.textContent='Неверный пароль'}});
 </script></body></html>"""
 

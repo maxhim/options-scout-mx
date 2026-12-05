@@ -353,7 +353,7 @@ def test_admin_page_decrypts_with_webcrypto(tmp_path, monkeypatch):
     assert admin.write(tmp_path, store, subs, "999", {"Actions": "https://github.com"})
     page = (tmp_path / "admin" / "index.html").read_text()
     assert "@friend" not in page and "Стресс" not in page          # only ciphertext is published
-    data = json.loads(re.search(r"const D=(\{.*?\});", page).group(1))
+    data = json.loads(re.search(r"const D=(\{.*?\}), K=", page).group(1))
     js = f"""
 const D={json.dumps(data)};const b64=s=>Uint8Array.from(Buffer.from(s,'base64'));
 (async()=>{{const enc=new TextEncoder();
