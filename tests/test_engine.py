@@ -777,7 +777,7 @@ def test_analysts_summary_and_card_line():
     assert line == "Аналитики: Средняя цель $251.71 — на 64% выше текущей цены · за неделю снизили на 4.1%"
     c = analysts.consensus({"an_target": 251.71, "an_rating": 1.9, "an_count": 37, "an_buy": 27, "an_hold": 8, "an_sell": 2}, None)
     line = report._analysts(dict(c, price=153.22), html=False)
-    assert line == "Аналитики (37): 27 покупать · 8 держать · 2 продавать Средняя цель $251.71 — на 64% выше текущей цены"
+    assert line == "Аналитики (37): 27 покупать · 8 держать · 2 продавать · Средняя цель $251.71 — на 64% выше текущей цены"
     h = report._analysts(dict(c, price=153.22))
     assert "class='anbar'" in h and "width:73.0%" in h and "width:5.4%" in h
     assert analysts.consensus(None, None)["an_target"] is None and report._analysts({}) == ""

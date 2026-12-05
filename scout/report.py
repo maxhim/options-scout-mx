@@ -197,7 +197,7 @@ def _analysts(m: dict | None, html: bool = True) -> str:
     if not split:
         rows[0] = f"<b>{t('Аналитики', 'Analysts')}:</b> " + rows[0]
     if not html:
-        return " ".join(re.sub("<[^>]+>", "", x) for x in rows)
+        return " · ".join(re.sub("<[^>]+>", "", x) for x in rows)
     return "<div class='an'>" + "".join(f"<div>{x}</div>" for x in rows) + "</div>"
 
 
