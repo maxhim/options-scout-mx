@@ -873,3 +873,33 @@ def test_postmortem_lines():
     assert "❌ MRVL −$140 · стоп · акция +9.0% при рынке +3.0%: акция сама пошла против идеи" in txt
     many = report._postmortems([dict(call, ticker=f"T{i}", usd=float(i), pm=wk[1]["pm"]) for i in range(10)])
     assert "3 лучшие и 3 худшие" in many and many.count("\n") == 7
+
+
+def test_ukrainian_telegram_has_no_russian(tmp_path):
+    from scout import subscribers, uk
+    store = Store(tmp_path / "u.db")
+    end = dt.date(2026, 11, 27)
+    days = [end - dt.timedelta(days=i) for i in range(30) if (end - dt.timedelta(days=i)).weekday() < 5][::-1]
+    b = None
+    for d in days:
+        b = pipeline.run(d, DemoProvider(d, end=end), store, CFG, log=lambda *_: None)
+    b = dict(b, panic={"panic": True, "vix": 27.0, "dd": -0.08}, dropped_bear=["A", "B", "C", "D", "E", "F"], test=True)
+    report.MISSING.clear()
+    texts = [report.render_text(b, weekly=True, lang="uk"),
+             report.render_alert(dict(b, new_ideas=[{"kind": "option", "row": r, "score": 70} for r in b["options"]][:2]), "11:00", "uk") or "",
+             report.render_week({"week": {"mon": "2026-12-07", "fri": "2026-12-11", "days": [
+                 {"date": "2026-12-10", "trading": True, "early_close": False, "special": [],
+                  "macro": [{"name": "CPI y/y", "name_ru": "CPI инфляция г/г", "imp": "high", "ny": "08:30 ET", "mad": "14:30 CET",
+                             "kind": "cpi", "last": 3.7, "expected": 3.6, "actual": None}],
+                  "earnings": {"AMC": [{"ticker": "COST", "sector": "consumer", "ours": True}]}, "also": []}]}}, "uk") or ""]
+    assert not report.MISSING, report.MISSING
+    for x in texts:
+        assert not uk.RUSSIAN_ONLY.search(x), uk.RUSSIAN_ONLY.findall(x)[:5]
+    assert "Підсумки" in texts[0] or "Цілей" in texts[0] or "ОПЦІОНИ" in texts[0]
+    report._set("ru")
+    # language at /start: Ukrainian Telegram -> uk, explicit choice wins, the owner's own choice is kept
+    assert subscribers._lang("/start", {"language_code": "uk"}) == "uk"
+    assert subscribers._lang("/start ru", {"language_code": "uk"}) == "ru" and subscribers._lang("/start ua", {}) == "uk"
+    assert subscribers._lang("/start", {"language_code": "ru"}) == "ru" and subscribers._lang("/start", {"language_code": "es"}) == "en"
+    assert subscribers.recipients({"subs": {"1": {"lang": "uk"}}}, "1") == {"1": "uk"}
+    assert subscribers.recipients({"subs": {}}, "1") == {"1": "ru"}

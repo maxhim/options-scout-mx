@@ -20,14 +20,22 @@ from pathlib import Path
 WELCOME = {
     "ru": ("🦅 <b>Falco Scout</b>: подписка оформлена.\n"
            "Бриф приходит по будням в 21:35 по Мадриду (15:35 Нью-Йорк), днём — алерты о сильных идеях. "
-           "По пятницам — итоги недели.\nОтписаться: /stop · English: /start en\n"
+           "По пятницам — итоги недели.\nОтписаться: /stop\n"
+           "Українська: /start uk · English: /start en\n"
            "<i>Аналитика, не инвестиционный совет.</i>"),
+    "uk": ("🦅 <b>Falco Scout</b>: підписку оформлено.\n"
+           "Бриф приходить у будні о 21:35 за Мадридом (15:35 Нью-Йорк), удень — алерти про сильні ідеї. "
+           "У п'ятницю — підсумки тижня.\nВідписатися: /stop\n"
+           "Русский: /start ru · English: /start en\n"
+           "<i>Аналітика, не інвестиційна порада.</i>"),
     "en": ("🦅 <b>Falco Scout</b>: you're subscribed.\n"
            "The brief arrives on weekdays at 3:35 pm New York time, plus intraday alerts on strong ideas "
-           "and a weekly recap on Fridays.\nUnsubscribe: /stop · Русский: /start ru\n"
+           "and a weekly recap on Fridays.\nUnsubscribe: /stop\n"
+           "Українська: /start uk · Русский: /start ru\n"
            "<i>Analytics, not investment advice.</i>"),
 }
-BYE = {"ru": "Подписка отменена. Вернуться: /start", "en": "Unsubscribed. Come back any time: /start"}
+BYE = {"ru": "Подписка отменена. Вернуться: /start", "uk": "Підписку скасовано. Повернутися: /start",
+       "en": "Unsubscribed. Come back any time: /start"}
 
 
 def _fernet(token: str):
@@ -48,9 +56,12 @@ def save(path: Path, token: str, data: dict):
 
 def _lang(text: str, user: dict) -> str:
     arg = text.split(maxsplit=1)[1].strip().lower() if " " in text else ""
-    if arg in ("ru", "en"):
-        return arg
-    return "ru" if str(user.get("language_code", "")).startswith(("ru", "uk", "be", "kk")) else "en"
+    if arg in ("ru", "en", "uk", "ua"):
+        return "uk" if arg == "ua" else arg
+    code = str(user.get("language_code", ""))
+    if code.startswith("uk"):
+        return "uk"
+    return "ru" if code.startswith(("ru", "be", "kk")) else "en"
 
 
 def _who(user: dict) -> str:
@@ -100,9 +111,9 @@ def sync(token: str, data: dict, send, get_updates, owner: str | None = None, ot
 
 
 def recipients(data: dict, owner: str | None) -> dict[str, str]:
-    """chat_id -> language; the owner always gets Russian."""
+    """chat_id -> language. The owner always gets the messages: in the language of his own /start, else Russian."""
     out = {cid: s["lang"] for cid, s in data.get("subs", {}).items()}
-    if owner:
+    if owner and str(owner) not in out:
         out[str(owner)] = "ru"
     return out
 

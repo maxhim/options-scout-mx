@@ -175,7 +175,11 @@ def shown(e: dict, key: str, lang: str = "ru") -> str | None:
     """A value as the source wrote it ('198K' -> '198 тыс.', '0.3%'), or the plain number."""
     txt = (e.get(key + "_txt") or "").strip()
     if txt:
-        return txt if lang != "ru" else re.sub(r"(\d)\s*([KMBT])\b", lambda m: m.group(1) + UNITS_RU[m.group(2)], txt)
+        if lang == "en":
+            return txt
+        from .uk import UNITS
+        units = UNITS if lang == "uk" else UNITS_RU
+        return re.sub(r"(\d)\s*([KMBT])\b", lambda m: m.group(1) + units[m.group(2)], txt)
     v = e.get(key)
     return None if v is None else f"{v:g}"
 

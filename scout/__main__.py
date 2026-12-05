@@ -48,7 +48,7 @@ def write_outputs(brief: dict, out: Path, dated=True, weekly=False):
     slim["stocks"] = [{"ticker": r["ticker"], "score": r["s"]["stock_score"], "plan": r["stock"],
                        "reasons": r["s"]["reasons"]} for r in brief["stocks"]]
     (out / "brief.json").write_text(json.dumps(slim, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
-    texts = {lang: report.render_text(brief, weekly=weekly, lang=lang) for lang in ("ru", "en")}
+    texts = {lang: report.render_text(brief, weekly=weekly, lang=lang) for lang in ("ru", "en", "uk")}
     (out / "brief.txt").write_text(texts["ru"], encoding="utf-8")
     return texts, slim
 
@@ -263,7 +263,7 @@ def main():
         ny = dt.datetime.now(ZoneInfo("America/New_York"))
         prov = make_provider(a.provider, ny.date())
         wk = week.build(prov, ny.date(), cfg, print, ny)
-        texts = {lang: report.render_week({"week": wk}, lang) for lang in ("ru", "en")}
+        texts = {lang: report.render_week({"week": wk}, lang) for lang in ("ru", "en", "uk")}
         print(texts["ru"])
         if a.notify and texts["ru"]:
             n, _ = deliver(texts, a.test, ROOT / "data" / "subscribers.enc", not POLL(cfg))
@@ -363,7 +363,7 @@ def main():
             brief["new_ideas"] = [x for x in brief["new_ideas"] if (x["row"]["ticker"], x["kind"]) not in seen]
             if not a.test:
                 store.mark_alerted(brief["as_of"], [(x["row"]["ticker"], x["kind"]) for x in brief["new_ideas"]])
-            alerts = {lang: report.render_alert(brief, f"{ny:%H:%M}", lang) for lang in ("ru", "en")}
+            alerts = {lang: report.render_alert(brief, f"{ny:%H:%M}", lang) for lang in ("ru", "en", "uk")}
             print(alerts["ru"] or "intraday: nothing new")
             n, subs = deliver(alerts, a.test, subs_path, not POLL(cfg)) if a.notify else (None, None)
             if not a.test:

@@ -8,19 +8,34 @@ import re
 from urllib.parse import quote
 
 from . import sectors
+from . import uk as _uk
 from .ideas import NAMES, TIER_LABEL
 
 E = html.escape
 _LANG = "ru"
 
 
-def t(ru: str, en: str) -> str:
-    return en if _LANG == "en" else ru
+MISSING: set[str] = set()   # Russian strings shown to a Ukrainian reader: the test keeps this empty
+
+
+def t(ru: str, en: str, uk: str | None = None) -> str:
+    if _LANG == "en":
+        return en
+    if _LANG == "uk":
+        if uk is not None:
+            return uk
+        v = _uk.PHRASES.get(ru)
+        if v is None:
+            MISSING.add(ru)
+            return ru
+        return v
+    return ru
 
 
 def _set(lang):
+    """ru, en, or uk (uk only for Telegram; the site is ru/en)."""
     global _LANG
-    _LANG = "en" if lang == "en" else "ru"
+    _LANG = lang if lang in ("en", "uk") else "ru"
 
 
 NAMES_EN = {"trend": "trend", "flow": "new OI", "unusual": "unusual volume", "confirmed": "confirmed flow"}
@@ -32,7 +47,7 @@ EN_MON = ["", "January", "February", "March", "April", "May", "June", "July", "A
 
 
 def _side(side):
-    return t("рост", "long") if side == "bull" else t("падение", "short")
+    return t("рост", "long", "зростання") if side == "bull" else t("падение", "short", "падіння")
 
 
 def _p(x, d=1):
@@ -80,14 +95,19 @@ def _plural(n, one, few, many):
 def _targets(n):
     if _LANG == "en":
         return f"{n} target{'s' if n != 1 else ''}"
+    if _LANG == "uk":
+        return f"{n} {_plural(n, 'ціль', 'цілі', 'цілей')}"
     return f"{n} {_plural(n, 'цель', 'цели', 'целей')}"
 
 
 def _sec(r):
-    return sectors.label(r.get("sector", ""), _LANG)
+    lab = sectors.label(r.get("sector", ""), "en" if _LANG == "en" else "ru")
+    return _uk.tr(lab) if _LANG == "uk" else lab
 
 
 def _why(r):
+    if _LANG == "uk":
+        return r.get("why_uk") or _uk.tr(r.get("why", ""))
     return r.get("why_en" if _LANG == "en" else "why", "") or r.get("why", "")
 
 
@@ -96,26 +116,26 @@ def _reasons(s):
 
 
 def _right(p):
-    return t("колл", "call") if p["right"] == "call" else t("пут", "put")
+    return t("колл", "call", "кол") if p["right"] == "call" else t("пут", "put", "пут")
 
 
 def structure(p: dict, ticker: str) -> str:
     r = _right(p)
     if p["type"] == "spread":
-        return f"{ticker} {r}{t('-спред', ' spread')} {p['strike']:g}/{p['short_strike']:g}, {t('экспирация', 'exp.')} {_exp(p['exp'])}"
-    return f"{ticker} {r} {p['strike']:g}, {t('экспирация', 'exp.')} {_exp(p['exp'])}"
+        return f"{ticker} {r}{t('-спред', ' spread', '-спред')} {p['strike']:g}/{p['short_strike']:g}, {t('экспирация', 'exp.', 'експірація')} {_exp(p['exp'])}"
+    return f"{ticker} {r} {p['strike']:g}, {t('экспирация', 'exp.', 'експірація')} {_exp(p['exp'])}"
 
 
 def idea_label(rec: dict) -> str:
     p, tk = rec["plan"], rec["ticker"]
     if p["type"] == "stock":
-        act = t("Покупка", "Long") if p["side"] == "bull" else t("Шорт", "Short")
-        return f"{act} {tk} {t('от', 'at')} ${p['entry']:,.2f}"
-    return f"{structure(p, tk)} {t('за', 'at')} ${p['entry']:.2f}"
+        act = t("Покупка", "Long", "Купівля") if p["side"] == "bull" else t("Шорт", "Short", "Шорт")
+        return f"{act} {tk} {t('от', 'at', 'від')} ${p['entry']:,.2f}"
+    return f"{structure(p, tk)} {t('за', 'at', 'за')} ${p['entry']:.2f}"
 
 
 def _exit_reason(x):
-    return EXIT_EN.get(x, x) if _LANG == "en" else x
+    return EXIT_EN.get(x, x) if _LANG == "en" else _uk.tr(x) if _LANG == "uk" else x
 
 
 def _since_note(since, as_of):
@@ -133,16 +153,16 @@ def _be(p):
 
 def _mode(r):
     m = r.get("mode") or (r.get("option") or {}).get("mode")
-    return {"short": t("до 2 нед.", "≤2 wks"), "long": t("2–5 нед.", "2–5 wks")}.get(m, "")
+    return {"short": t("до 2 нед.", "≤2 wks", "до 2 тиж."), "long": t("2–5 нед.", "2–5 wks", "2–5 тиж.")}.get(m, "")
 
 
 def _tier(r):
     k = r.get("tier") or (r.get("option") or {}).get("tier")
     if k == "rebound":
-        lab = t("на отскок · эксперимент", "snap-back · experimental")
+        lab = t("на отскок · эксперимент", "snap-back · experimental", "на відскок · експеримент")
     else:
         lab = TIER_LABEL.get(k)
-        lab = (lab[1] if _LANG == "en" else lab[0]) if lab else ""
+        lab = (lab[1] if _LANG == "en" else _uk.tr(lab[0]) if _LANG == "uk" else lab[0]) if lab else ""
     md = _mode(r)
     return f"{lab} · {md}" if lab and md else lab or md
 
@@ -156,13 +176,15 @@ def _panic_note(b, html=True):
         bits.append(f"VIX {pn['vix']:.1f}")
     if pn.get("dd") is not None:
         dd = f"{pn['dd'] * 100:+.1f}%".replace("-", "−")
-        bits.append(t(f"S&P {dd} от максимума за 3 мес.", f"S&P {dd} from its 3-month high"))
+        bits.append(t(f"S&P {dd} от максимума за 3 мес.", f"S&P {dd} from its 3-month high", f"S&P {dd} від максимуму за 3 міс."))
     dropped = b.get("dropped_bear") or []
-    off = ", ".join(dropped[:5]) + (t(f" и ещё {len(dropped) - 5}", f" and {len(dropped) - 5} more") if len(dropped) > 5 else "")
+    off = ", ".join(dropped[:5]) + (t(f" и ещё {len(dropped) - 5}", f" and {len(dropped) - 5} more", f" і ще {len(dropped) - 5}") if len(dropped) > 5 else "")
     txt = t(f"Режим паники ({', '.join(bits)}): медвежьи идеи по тренду отключены — в панике рынок отскакивает и шорты по тренду исторически проигрывают."
             + (f" Отсеяны: {off}." if off else ""),
             f"Panic regime ({', '.join(bits)}): bearish trend ideas are off — in a panic the market rebounds and trend shorts have lost historically."
-            + (f" Dropped: {off}." if off else ""))
+            + (f" Dropped: {off}." if off else ""),
+            f"Режим паніки ({', '.join(bits)}): ведмежі ідеї за трендом вимкнено — у паніці ринок відскакує, і шорти за трендом історично програють."
+            + (f" Відсіяно: {off}." if off else ""))
     return f"<p class='note panic'>⚠️ {E(txt)}</p>" if html else f"⚠️ <i>{E(txt)}</i>"
 
 
@@ -644,12 +666,12 @@ def _tg_filings(b):
     ev: dict[str, dict] = {}   # one line per event: its companies, each a link to its own filing
     for f in sel:
         for code, ru, en, imp in f["items"]:
-            g = ev.setdefault(code, {"name": en if _LANG == "en" else ru, "imp": imp, "tk": {}})
+            g = ev.setdefault(code, {"name": en if _LANG == "en" else _uk.tr(ru) if _LANG == "uk" else ru, "imp": imp, "tk": {}})
             g["tk"].setdefault(f["ticker"], f["url"])
     order = sorted(ev.values(), key=lambda g: not g["imp"])   # important first, otherwise as they came
     lines = [("❗ " if g["imp"] else "") + E(g["name"][:1].upper() + g["name"][1:]) + ": "
              + ", ".join(f"<a href='{E(u)}'>{E(tk)}</a>" for tk, u in list(g["tk"].items())[:6]) for g in order[:5]]
-    return "📄 <b>" + t("Раскрытия SEC", "SEC filings") + "</b>\n" + "\n".join(lines)
+    return "📄 <b>" + t("Раскрытия SEC", "SEC filings", "Розкриття SEC") + "</b>\n" + "\n".join(lines)
 
 
 def _summary(sm):
@@ -889,12 +911,12 @@ def _tg_option(r, as_of):
     p, s = r["option"], r["s"]
     r_ = _right(p)
     k = f"{p['strike']:g}/{p['short_strike']:g}" if p["type"] == "spread" else f"{p['strike']:g}"
-    kind = f"{r_}{t('-спред', ' spread')}" if p["type"] == "spread" else r_
+    kind = f"{r_}{t('-спред', ' spread', '-спред')}" if p["type"] == "spread" else r_
     rep = " ↺" if r.get("option_open_since") else ""
     sec = f" · {E(_sec(r))}" if _sec(r) else ""
     tier = f" · <i>{E(_tier(r))}</i>" if _tier(r) and r.get("tier") != "rebound" else ""
-    return (f"{'🟢' if s['side'] == 'bull' else '🔴'} <b>{E(r['ticker'])}</b>{sec}{tier}\n{kind} {k} {t('до', 'exp.')} {_exp(p['exp'])} · ${p['cost_usd']:,.0f}\n"
-            f"<i>{E(_why(r))}</i> · {t('б/у', 'b/e')} {_pct(_be(p))}{(' · ' + t('потенциал', 'upside') + f" +{p['payoff_em'] * 100:.0f}%") if p.get('payoff_em') is not None else ''} · {t('сила', 'strength')} {r['option_score']:.0f}{rep}")
+    return (f"{'🟢' if s['side'] == 'bull' else '🔴'} <b>{E(r['ticker'])}</b>{sec}{tier}\n{kind} {k} {t('до', 'exp.', 'до')} {_exp(p['exp'])} · ${p['cost_usd']:,.0f}\n"
+            f"<i>{E(_why(r))}</i> · {t('б/у', 'b/e', 'б/з')} {_pct(_be(p))}{(' · ' + t('потенциал', 'upside', 'потенціал') + f" +{p['payoff_em'] * 100:.0f}%") if p.get('payoff_em') is not None else ''} · {t('сила', 'strength', 'сила')} {r['option_score']:.0f}{rep}")
 
 
 def _tg_stock(r, as_of):
@@ -902,9 +924,9 @@ def _tg_stock(r, as_of):
     bull = s["side"] == "bull"
     rep = " ↺" if r.get("stock_open_since") else ""
     sec = f" · {E(_sec(r))}" if _sec(r) else ""
-    return (f"{'🟢' if bull else '🔴'} <b>{E(r['ticker'])}</b>{sec}\n{t('лонг', 'long') if bull else t('шорт', 'short')} ${p['entry']:,.2f} → "
-            f"🎯 {t('цель', 'target')} ${p['target']:,.2f} ({_pct(p['target_pct'] * (1 if bull else -1), 0)}) · 🛑 {t('стоп', 'stop')} ${p['stop']:,.2f}\n"
-            f"<i>{E(_why(r))}</i> · {t('сила', 'strength')} {s['stock_score']:.0f} · {t('до', 'until')} {_date(p['exit_by'])}"
+    return (f"{'🟢' if bull else '🔴'} <b>{E(r['ticker'])}</b>{sec}\n{t('лонг', 'long', 'лонг') if bull else t('шорт', 'short', 'шорт')} ${p['entry']:,.2f} → "
+            f"🎯 {t('цель', 'target', 'ціль')} ${p['target']:,.2f} ({_pct(p['target_pct'] * (1 if bull else -1), 0)}) · 🛑 {t('стоп', 'stop', 'стоп')} ${p['stop']:,.2f}\n"
+            f"<i>{E(_why(r))}</i> · {t('сила', 'strength', 'сила')} {s['stock_score']:.0f} · {t('до', 'until', 'до')} {_date(p['exit_by'])}"
             f"{' ⚠️' if p.get('high_vol') else ''}{rep}")
 
 
@@ -915,8 +937,8 @@ def _tg_closed(c):
 
 
 def _tg_head(b, title):
-    tag = t(" · ДЕМО", " · DEMO") if b["provider"] == "demo" else ""
-    tag += t(" · ТЕСТ", " · TEST") if b.get("test") else ""
+    tag = t(" · ДЕМО", " · DEMO", " · ДЕМО") if b["provider"] == "demo" else ""
+    tag += t(" · ТЕСТ", " · TEST", " · ТЕСТ") if b.get("test") else ""
     return f"{title} · {_date(b['as_of'])}{tag}"
 
 
@@ -934,7 +956,8 @@ def _short_day(iso):
     d = _dt.date.fromisoformat(iso)
     if _LANG == "en":
         return f"{EN_DAYS[d.weekday()][:3]} {EN_MON[d.month][:3]} {d.day}"
-    return f"{['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'][d.weekday()]} {d.day:02d}.{d.month:02d}"
+    days = _uk.DAYS if _LANG == "uk" else ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']
+    return f"{days[d.weekday()]} {d.day:02d}.{d.month:02d}"
 
 
 def _evnum(x):
@@ -989,9 +1012,9 @@ def _week_html(wk):
     for d in wk["days"]:
         head = _short_day(d["date"])
         if not d["trading"]:
-            head += " · " + t("биржа закрыта", "market closed")
+            head += " · " + t("биржа закрыта", "market closed", "біржа закрита")
         elif d["early_close"]:
-            head += " · " + t("сокращённый день", "early close")
+            head += " · " + t("сокращённый день", "early close", "скорочений день")
         rows = []
         # one block per time: several releases at 8:30 (CPI m/m, y/y, core...) take one row, not five
         groups: dict[str, list] = {}
@@ -1046,53 +1069,55 @@ def render_week(b: dict, lang: str = "ru") -> str | None:
     if not wk or not wk.get("days"):
         return None
     mon, fri = _dt.date.fromisoformat(wk["mon"]), _dt.date.fromisoformat(wk["fri"])
-    L = [f"🗓 <b>{t('Календарь недели', 'Week ahead')} · {mon.day:02d}.{mon.month:02d}–{fri.day:02d}.{fri.month:02d}</b>",
-         f"<i>{t('Время Нью-Йорка (Мадрид)', 'New York time (Madrid)')}</i>"]
+    L = [f"🗓 <b>{t('Календарь недели', 'Week ahead', 'Календар тижня')} · {mon.day:02d}.{mon.month:02d}–{fri.day:02d}.{fri.month:02d}</b>",
+         f"<i>{t('Время Нью-Йорка (Мадрид)', 'New York time (Madrid)', 'Час Нью-Йорка (Мадрид)')}</i>"]
     for d in wk["days"]:
         head = _short_day(d["date"])
         if not d["trading"]:
-            head += " · " + t("биржа закрыта", "market closed")
+            head += " · " + t("биржа закрыта", "market closed", "біржа закрита")
         elif d["early_close"]:
-            head += " · " + t("сокращённый день", "early close")
+            head += " · " + t("сокращённый день", "early close", "скорочений день")
         L += ["", f"<b>{E(head)}</b>"]
         mac = []
         for e in d["macro"]:
             nm = e["name"] if lang == "en" else e.get("name_ru") or e["name"]
+            nm = _uk.tr(nm) if lang == "uk" else nm
             hm = e["ny"].replace(" ET", "") + " (" + e["mad"].split()[0] + ")"
             from .week import shown
             ex_, pr_, ac_ = shown(e, "expected", lang), shown(e, "last", lang), shown(e, "actual", lang)
             # actual once out, the forecast always, the prior only for the big ones
-            prior = (f" {t('факт', 'actual')} {E(ac_)}" if ac_ else "") + (f" {t('ожид.', 'exp.')} {E(ex_)}" if ex_ else "") \
-                + (f" {t('пред.', 'prior')} {E(pr_)}" if pr_ and not ac_ and e["imp"] == "high" else "")
+            prior = (f" {t('факт', 'actual', 'факт')} {E(ac_)}" if ac_ else "") + (f" {t('ожид.', 'exp.', 'очік.')} {E(ex_)}" if ex_ else "") \
+                + (f" {t('пред.', 'prior', 'попер.')} {E(pr_)}" if pr_ and not ac_ and e["imp"] == "high" else "")
             mac.append(f"{'❗' if e['imp'] == 'high' else ''}{E(nm)} {hm}{prior}")
         if mac:
-            L.append(f"{t('Макро', 'Macro')}: " + "; ".join(mac))
+            L.append(f"{t('Макро', 'Macro', 'Макро')}: " + "; ".join(mac))
         ern = d["earnings"]
-        parts = [(t("до откр.", "pre"), ern.get("BMO")), (t("после закр.", "post"), ern.get("AMC")), ("", ern.get(""))]
+        parts = [(t("до откр.", "pre", "до відкр."), ern.get("BMO")), (t("после закр.", "post", "після закр."), ern.get("AMC")), ("", ern.get(""))]
         txt = "; ".join(((lab + " ") if lab else "") + ", ".join(f"<b>{E(x['ticker'])}</b>" if x.get("ours") else E(x["ticker"]) for x in xs)
                         for lab, xs in parts if xs)
         if txt:
-            L.append(f"{t('Отчёты', 'Earnings')}: {txt}")
+            L.append(f"{t('Отчёты', 'Earnings', 'Звіти')}: {txt}")
         for s_ in d["special"]:
-            L.append(f"⚡ {E(s_['en'] if lang == 'en' else s_['ru'])}")
+            L.append(f"⚡ {E(s_['en'] if lang == 'en' else (s_.get('uk') or s_['en']) if lang == 'uk' else s_['ru'])}")
         kinds = [e.get("kind") for e in d["macro"] if e.get("kind")]
         top = next((k for k in wkmod.IMPACT_ORDER if k in kinds), None)
         bits = []
         if top:
-            bits.append(wkmod.SHORT[top][1 if lang == "en" else 0])
+            bits.append(wkmod.SHORT[top][1] if lang == "en" else _uk.tr(wkmod.SHORT[top][0]) if lang == "uk" else wkmod.SHORT[top][0])
         secs = []
         for xs in ern.values():
             for x in xs:
                 if x.get("sector") and (x.get("ours") or (x.get("cap") or 0) >= 2e11):
-                    lab = sectors.label(x["sector"], lang)
+                    lab = sectors.label(x["sector"], "en" if lang == "en" else "ru")
+                    lab = _uk.tr(lab) if lang == "uk" else lab
                     if lab not in secs:
                         secs.append(lab)
         if secs:
-            bits.append(t("отчёты двигают: ", "earnings move: ") + ", ".join(secs))
+            bits.append(t("отчёты двигают: ", "earnings move: ", "звіти рухають: ") + ", ".join(secs))
         if bits:
-            L.append(f"<i>{t('Влияние', 'Impact')}: {E('; '.join(bits))}</i>")
+            L.append(f"<i>{t('Влияние', 'Impact', 'Вплив')}: {E('; '.join(bits))}</i>")
         if len(L) and L[-1] == f"<b>{E(head)}</b>":
-            L.append(t("важных событий нет", "no major events"))
+            L.append(t("важных событий нет", "no major events", "важливих подій немає"))
     return "\n".join(L)
 
 
@@ -1104,14 +1129,15 @@ def _tomorrow(b: dict) -> str:
     d = wkmod.next_day(wk or {}, _dt.date.fromisoformat(str(b["as_of"])[:10])) if wk else None
     if not d:
         return ""
-    bits = [f"{E(e['name'] if _LANG == 'en' else e.get('name_ru') or e['name'])} {E(e['ny'])} ({E(e['mad'])})" for e in d["macro"] if e["imp"] == "high"]
-    bits += [E(s["en"] if _LANG == "en" else s["ru"]) for s in d["special"]]
+    nm = lambda e: e["name"] if _LANG == "en" else _uk.tr(e.get("name_ru") or e["name"]) if _LANG == "uk" else e.get("name_ru") or e["name"]
+    bits = [f"{E(nm(e))} {E(e['ny'])} ({E(e['mad'])})" for e in d["macro"] if e["imp"] == "high"]
+    bits += [E(s["en"] if _LANG == "en" else (s.get("uk") or s["en"]) if _LANG == "uk" else s["ru"]) for s in d["special"]]
     tick = [x["ticker"] for xs in d["earnings"].values() for x in xs][:5]
     if tick:
-        bits.append(t("отчёты ", "earnings ") + ", ".join(tick))
+        bits.append(t("отчёты ", "earnings ", "звіти ") + ", ".join(tick))
     if not bits:
         return ""
-    return f"🗓 {t('Завтра', 'Next session')} ({_short_day(d['date'])}): " + "; ".join(bits)
+    return f"🗓 {t('Завтра', 'Next session', 'Завтра')} ({_short_day(d['date'])}): " + "; ".join(bits)
 
 
 def render_text(b: dict, weekly: bool = False, lang: str = "ru") -> str:
@@ -1119,54 +1145,61 @@ def render_text(b: dict, weekly: bool = False, lang: str = "ru") -> str:
     as_of = b["as_of"]
     rg = (b.get("macro") or {}).get("regime") or {}
     n = len(b["options"]) + len(b["stocks"])
-    head = f"🦅 <b>{_tg_head(b, 'Falco Scout' + (t(' · утро', ' · pre-open') if b.get('preopen') else ''))}</b>\n" + (_targets(n) if n else t("Целей нет", "No targets"))
+    head = f"🦅 <b>{_tg_head(b, 'Falco Scout' + (t(' · утро', ' · pre-open', ' · ранок') if b.get('preopen') else ''))}</b>\n" + (_targets(n) if n else t("Целей нет", "No targets", "Цілей немає"))
     label = rg.get("label_en" if _LANG == "en" else "label")
+    label = _uk.tr(label) if _LANG == "uk" else label
     if label:
-        head += f" · {t('рынок', 'market')}: {E(label.lower())}" + (f", VIX {rg['vix']:.1f}" if rg.get("vix") is not None else "")
+        head += f" · {t('рынок', 'market', 'ринок')}: {E(label.lower())}" + (f", VIX {rg['vix']:.1f}" if rg.get("vix") is not None else "")
     L = [head]
     if b.get("preopen"):
         L.append(t("🌅 <i>Утренний бриф до открытия: цены вчерашнего закрытия, опционы ещё не котируются. "
                    "В журнал не записывается — журнал ведёт только бриф перед закрытием.</i>",
                    "🌅 <i>Pre-open brief: prices are yesterday's close and options aren't quoted yet. "
-                   "Not recorded — the track record uses only the pre-close brief.</i>"))
+                   "Not recorded — the track record uses only the pre-close brief.</i>",
+                   "🌅 <i>Ранковий бриф до відкриття: ціни вчорашнього закриття, опціони ще не котируються. "
+                   "У журнал не записується — журнал веде лише бриф перед закриттям.</i>"))
     elif b.get("off_hours"):
         L.append(t("⚠️ <i>Запуск вне торговой сессии: цены и котировки опционов Yahoo могут отличаться от вечернего брифа.</i>",
-                   "⚠️ <i>Run outside market hours: Yahoo prices and option quotes may differ from the evening brief.</i>"))
+                   "⚠️ <i>Run outside market hours: Yahoo prices and option quotes may differ from the evening brief.</i>",
+                   "⚠️ <i>Запуск поза торговою сесією: ціни й котирування опціонів Yahoo можуть відрізнятися від вечірнього брифу.</i>"))
     ev = _tg_today_events(b)
     if ev:
         L.append(ev)
     if _panic_note(b, False):
         L.append(_panic_note(b, False))
-    for mode, title in (("short", t("ОПЦИОНЫ · ДО 2 НЕДЕЛЬ", "OPTIONS · UP TO 2 WEEKS")), ("long", t("ОПЦИОНЫ · 2–5 НЕДЕЛЬ", "OPTIONS · 2–5 WEEKS"))):
+    for mode, title in (("short", t("ОПЦИОНЫ · ДО 2 НЕДЕЛЬ", "OPTIONS · UP TO 2 WEEKS", "ОПЦІОНИ · ДО 2 ТИЖНІВ")),
+                        ("long", t("ОПЦИОНЫ · 2–5 НЕДЕЛЬ", "OPTIONS · 2–5 WEEKS", "ОПЦІОНИ · 2–5 ТИЖНІВ"))):
         lst = [r for r in b["options"] if r.get("mode", "short") == mode]
         if lst:
             L += ["", f"<b>{title}</b>"]
             for r in lst:
                 L += ["", _tg_option(r, as_of)]
     if b.get("rebounds"):
-        L += ["", f"<b>{t('НА ОТСКОК', 'SNAP-BACK')}</b> <i>{t('эксперимент, против тренда', 'experimental, counter-trend')}</i>"]
+        L += ["", f"<b>{t('НА ОТСКОК', 'SNAP-BACK', 'НА ВІДСКОК')}</b> <i>{t('эксперимент, против тренда', 'experimental, counter-trend', 'експеримент, проти тренду')}</i>"]
         for r in b["rebounds"]:
             L += ["", _tg_option(r, as_of)]
     if (b["options"] or b.get("rebounds")) and _overnight(b):
         L += ["", _overnight(b, html=False)]
     if b["stocks"]:
-        L += ["", f"<b>{t('АКЦИИ', 'STOCKS')}</b>"]
+        L += ["", f"<b>{t('АКЦИИ', 'STOCKS', 'АКЦІЇ')}</b>"]
         for r in b["stocks"]:
             L += ["", _tg_stock(r, as_of)]
     if not n:
         ms = b.get("min_score", 55)
-        L += ["", t(f"Ни одна бумага не набрала силу {ms}: лучше не торговать.", f"Nothing reached strength {ms}: better not to trade today.")]
+        L += ["", t(f"Ни одна бумага не набрала силу {ms}: лучше не торговать.", f"Nothing reached strength {ms}: better not to trade today.",
+                    f"Жоден папір не набрав силу {ms}: краще не торгувати.")]
         if b.get("near"):
-            L.append(t("Ближе всех: ", "Closest: ") + ", ".join(
+            L.append(t("Ближе всех: ", "Closest: ", "Найближче: ") + ", ".join(
                 f"{E(r['ticker'])} {'▲' if r['s']['side'] == 'bull' else '▼'} {max(r.get('option_score', 0), r['s']['stock_score']):.0f}"
                 for r in b["near"]))
     res = [_tg_closed(c) for c in b["closed_today"]]
     if b["open"]:
         pos = [o["pnl"] for o in b["open"] if o.get("pnl") is not None]
-        res.append(t(f"⏳ в работе {len(b['open'])}", f"⏳ {len(b['open'])} open")
-                   + (t(f", в плюсе {sum(1 for x in pos if x > 0)}", f", {sum(1 for x in pos if x > 0)} in profit") if pos else ""))
+        res.append(t(f"⏳ в работе {len(b['open'])}", f"⏳ {len(b['open'])} open", f"⏳ в роботі {len(b['open'])}")
+                   + (t(f", в плюсе {sum(1 for x in pos if x > 0)}", f", {sum(1 for x in pos if x > 0)} in profit",
+                        f", у плюсі {sum(1 for x in pos if x > 0)}") if pos else ""))
     if res:
-        L += ["", f"<b>{t('Итоги', 'Results')}</b>"] + res
+        L += ["", f"<b>{t('Итоги', 'Results', 'Підсумки')}</b>"] + res
     fl = _tg_filings(b)
     if fl:
         L += ["", fl]
@@ -1186,7 +1219,8 @@ def _overnight(b: dict, html: bool = True) -> str:
     if str(b.get("as_of"))[:10] < OVERNIGHT_FROM:
         return ""
     txt = t("Акции теперь торгуются и ночью (23/5), а опционы — только 9:30–16:00 ET: ночью опцион не закрыть, стоп сработает лишь после открытия.",
-            "Stocks now also trade overnight (23/5), options only 9:30–16:00 ET: an option can't be closed overnight, a stop works only after the open.")
+            "Stocks now also trade overnight (23/5), options only 9:30–16:00 ET: an option can't be closed overnight, a stop works only after the open.",
+            "Акції тепер торгуються і вночі (23/5), а опціони — лише 9:30–16:00 ET: уночі опціон не закрити, стоп спрацює тільки після відкриття.")
     return f"<p class='note'>🌙 {E(txt)}</p>" if html else f"🌙 <i>{E(txt)}</i>"
 
 
@@ -1194,27 +1228,29 @@ def render_weekly(b: dict, lang: str | None = None) -> str:
     if lang:
         _set(lang)
     wk = b.get("week_closed") or []
-    title = t("Охота за неделю", "Week's hunt")
+    title = t("Охота за неделю", "Week's hunt", "Полювання за тиждень")
     if not wk:
-        out = f"🗓 <b>{title}</b>: " + t("ни одна идея не закрылась.", "no idea closed.")
+        out = f"🗓 <b>{title}</b>: " + t("ни одна идея не закрылась.", "no idea closed.", "жодна ідея не закрилася.")
     else:
         us = [c.get("usd") or 0 for c in wk]
         best, worst = max(wk, key=lambda c: c.get("usd") or 0), min(wk, key=lambda c: c.get("usd") or 0)
         acc = b.get("portfolio") or 10000
         out = (f"🗓 <b>{title}</b>: " + t(f"закрыто {len(wk)}, в плюсе {sum(1 for x in us if x > 0)}, итог {_usdp(sum(us), acc)}",
-                                         f"{len(wk)} closed, {sum(1 for x in us if x > 0)} winners, result {_usdp(sum(us), acc)}")
+                                         f"{len(wk)} closed, {sum(1 for x in us if x > 0)} winners, result {_usdp(sum(us), acc)}",
+                                         f"закрито {len(wk)}, у плюсі {sum(1 for x in us if x > 0)}, підсумок {_usdp(sum(us), acc)}")
                + "\n" + t(f"лучшая {E(best['ticker'])} {_usd(best.get('usd'))} · худшая {E(worst['ticker'])} {_usd(worst.get('usd'))}",
-                          f"best {E(best['ticker'])} {_usd(best.get('usd'))} · worst {E(worst['ticker'])} {_usd(worst.get('usd'))}"))
+                          f"best {E(best['ticker'])} {_usd(best.get('usd'))} · worst {E(worst['ticker'])} {_usd(worst.get('usd'))}",
+                          f"найкраща {E(best['ticker'])} {_usd(best.get('usd'))} · найгірша {E(worst['ticker'])} {_usd(worst.get('usd'))}"))
         out += _postmortems(wk)
     return out + _breakdown(b.get("breakdown") or {}, b.get("portfolio") or 10000)
 
 
 PM_WHY = {
-    "own": ("собственное движение акции, не рынка", "the stock's own move, not the market's"),
-    "market": ("помог рост всего рынка", "the whole market helped"),
-    "flat": ("акция почти не двинулась", "the stock barely moved"),
-    "market_against": ("против идеи пошёл весь рынок", "the whole market went against the idea"),
-    "own_against": ("акция сама пошла против идеи", "the stock itself went against the idea"),
+    "own": ("собственное движение акции, не рынка", "the stock's own move, not the market's", "власний рух акції, не ринку"),
+    "market": ("помог рост всего рынка", "the whole market helped", "допомогло зростання всього ринку"),
+    "flat": ("акция почти не двинулась", "the stock barely moved", "акція майже не рухалася"),
+    "market_against": ("против идеи пошёл весь рынок", "the whole market went against the idea", "проти ідеї пішов весь ринок"),
+    "own_against": ("акция сама пошла против идеи", "the stock itself went against the idea", "акція сама пішла проти ідеї"),
 }
 
 
@@ -1224,24 +1260,27 @@ def _postmortems(wk: list[dict]) -> str:
     if not xs:
         return ""
     xs = sorted(xs, key=lambda c: -(c.get("usd") or 0))
-    head = t("Разбор сделок", "Trade review")
+    head = t("Разбор сделок", "Trade review", "Розбір угод")
     if len(xs) > 8:
-        xs, head = xs[:3] + xs[-3:], t("Разбор: 3 лучшие и 3 худшие", "Review: 3 best and 3 worst")
+        xs, head = xs[:3] + xs[-3:], t("Разбор: 3 лучшие и 3 худшие", "Review: 3 best and 3 worst", "Розбір: 3 найкращі та 3 найгірші")
     L = ["", f"<b>{head}</b>"]
     for c in xs:
         pm = c["pm"]
         why = t(*PM_WHY[pm["why"]])
         if pm["why"] == "flat" and pm["option"] and (c.get("usd") or 0) <= 0:
-            why += t(" — опцион потерял на времени", " — the option lost to time decay")
+            why += t(" — опцион потерял на времени", " — the option lost to time decay", " — опціон втратив на часі")
         L.append(f"{'✅' if (c.get('usd') or 0) > 0 else '❌'} {E(c['ticker'])} {_usd(c.get('usd'))} · {E(_exit_reason(c['exit_reason']))} · "
                  + t(f"акция {_pct(pm['stock'], 1)} при рынке {_pct(pm['spy'], 1)}: {why}",
-                     f"stock {_pct(pm['stock'], 1)}, market {_pct(pm['spy'], 1)}: {why}"))
+                     f"stock {_pct(pm['stock'], 1)}, market {_pct(pm['spy'], 1)}: {why}",
+                     f"акція {_pct(pm['stock'], 1)} при ринку {_pct(pm['spy'], 1)}: {why}"))
     return "\n".join(L)
 
 
-KIND_TG = {"option": ("опционы до 2 нед.", "options ≤2 wks"), "option_long": ("опционы 2–5 нед.", "options 2–5 wks"),
-           "rebound": ("отскок до 2 нед.", "snap-back ≤2 wks"), "rebound_long": ("отскок 2–5 нед.", "snap-back 2–5 wks"),
-           "stock": ("акции", "stocks")}
+KIND_TG = {"option": ("опционы до 2 нед.", "options ≤2 wks", "опціони до 2 тиж."),
+           "option_long": ("опционы 2–5 нед.", "options 2–5 wks", "опціони 2–5 тиж."),
+           "rebound": ("отскок до 2 нед.", "snap-back ≤2 wks", "відскок до 2 тиж."),
+           "rebound_long": ("отскок 2–5 нед.", "snap-back 2–5 wks", "відскок 2–5 тиж."),
+           "stock": ("акции", "stocks", "акції")}
 
 
 def _breakdown(bd: dict, acc: float = 10000) -> str:
@@ -1249,13 +1288,14 @@ def _breakdown(bd: dict, acc: float = 10000) -> str:
     if not bd.get("kind"):
         return ""
     line = lambda name, a: f"• {name}: " + t(f"{a['n']} закрыто, в плюсе {a['win']}, итог {_usdp(a.get('usd'), acc)}",
-                                              f"{a['n']} closed, {a['win']} winners, result {_usdp(a.get('usd'), acc)}")
-    L = ["", f"<b>{t('С начала журнала', 'Since the track record began')}</b>"]
+                                              f"{a['n']} closed, {a['win']} winners, result {_usdp(a.get('usd'), acc)}",
+                                              f"{a['n']} закрито, у плюсі {a['win']}, підсумок {_usdp(a.get('usd'), acc)}")
+    L = ["", f"<b>{t('С начала журнала', 'Since the track record began', 'З початку журналу')}</b>"]
     L += [line(t(*KIND_TG[k]), a) for k, a in bd["kind"].items() if k in KIND_TG]
     reg = bd.get("regime") or {}
     if reg:
-        L.append(t("Опционы по режиму рынка при открытии:", "Options by the market regime at entry:"))
-        L += [line(t("паника", "panic") if g == "panic" else t("спокойный рынок", "calm market"), a) for g, a in reg.items()]
+        L.append(t("Опционы по режиму рынка при открытии:", "Options by the market regime at entry:", "Опціони за режимом ринку при відкритті:"))
+        L += [line(t("паника", "panic", "паніка") if g == "panic" else t("спокойный рынок", "calm market", "спокійний ринок"), a) for g, a in reg.items()]
     return "\n".join(L)
 
 
@@ -1265,9 +1305,9 @@ def render_alert(b: dict, ny_time: str, lang: str = "ru") -> str | None:
     new = b.get("new_ideas") or []
     if not new and not b["closed_today"]:
         return None
-    L = [f"🦅 <b>{_tg_head(b, t('Пикирую', 'Diving in'))} · {ny_time} NY</b>"]
+    L = [f"🦅 <b>{_tg_head(b, t('Пикирую', 'Diving in', 'Пікірую'))} · {ny_time} NY</b>"]
     for x in new:
         L += ["", _tg_stock(x["row"], "") if x["kind"] == "stock" else _tg_option(x["row"], "")]
     if b["closed_today"]:
-        L += ["", f"<b>{t('Закрылись', 'Closed')}</b>"] + [_tg_closed(c) for c in b["closed_today"]]
+        L += ["", f"<b>{t('Закрылись', 'Closed', 'Закрилися')}</b>"] + [_tg_closed(c) for c in b["closed_today"]]
     return "\n".join(L)

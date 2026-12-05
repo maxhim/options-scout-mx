@@ -6,7 +6,7 @@ import os
 import time
 
 LIMIT = 4000
-LINK = {"ru": "Полный бриф", "en": "Full brief"}
+LINK = {"ru": "Полный бриф", "en": "Full brief", "uk": "Повний бриф (англ.)"}
 
 
 def _fit(text: str) -> str:
@@ -60,7 +60,7 @@ def site_url(lang: str) -> str | None:
     base = os.environ.get("SCOUT_REPORT_URL")
     if not base:
         return None
-    return base.rstrip("/") + ("/en/" if lang == "en" else "/")
+    return base.rstrip("/") + ("/en/" if lang in ("en", "uk") else "/")   # no Ukrainian site: English
 
 
 def telegram(text: str, url: str | None = None) -> bool:
