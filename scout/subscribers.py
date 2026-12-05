@@ -122,12 +122,23 @@ def recipients(data: dict, owner: str | None) -> dict[str, str]:
     return out
 
 
-def telegram_api(token: str):
+def poll_secret(token: str) -> str:
+    """Bearer token for the bot gateway's /pending: derived from the bot token (same formula in cloudflare.yml)."""
+    return hashlib.sha256(("poll:" + token).encode()).hexdigest()
+
+
+def telegram_api(token: str, gateway: str | None = None):
+    """gateway: the Cloudflare Worker URL (webhook mode). Without it, Telegram's getUpdates as before."""
     import requests
 
     base = f"https://api.telegram.org/bot{token}"
 
     def get_updates(offset):
+        if gateway:
+            r = requests.get(gateway.rstrip("/") + "/pending", params={"ack": offset},
+                             headers={"Authorization": "Bearer " + poll_secret(token)}, timeout=20)
+            r.raise_for_status()
+            return [u for u in r.json().get("result", []) if u.get("update_id", -1) >= offset]
         r = requests.get(f"{base}/getUpdates", params={"offset": offset, "timeout": 0,
                                                        "allowed_updates": json.dumps(["message"])}, timeout=20)
         r.raise_for_status()
@@ -143,6 +154,18 @@ def telegram_api(token: str):
             print("telegram send failed:", ex)
 
     return get_updates, send
+
+
+def ack(token: str, gateway: str | None, offset: int):
+    """Webhook mode: tell the gateway which updates are done (deleted there). Best effort: the next pass acks again."""
+    if not gateway:
+        return
+    import requests
+    try:
+        requests.get(gateway.rstrip("/") + "/pending", params={"ack": offset},
+                     headers={"Authorization": "Bearer " + poll_secret(token)}, timeout=20)
+    except Exception as ex:
+        print("gateway ack failed:", ex)
 
 
 def set_commands(token: str, owner: str | None, public: bool):

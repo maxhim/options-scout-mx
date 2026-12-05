@@ -976,3 +976,34 @@ def test_exit_rule_changes(tmp_path):
     assert journal.evaluate(store, dt.date(2026, 12, 9), bar, {"ABC": {"S1": {"bid": 0.5, "ask": 0.6, "last": 0.55}}}) == []  # −72%: held
     out = journal.evaluate(store, dt.date(2026, 12, 21), bar, {"ABC": {"S1": {"bid": 0.9, "ask": 1.0, "last": 0.95}}})
     assert out and out[0]["exit_reason"] == "выход по времени"
+
+
+def test_gateway_updates_and_ack(monkeypatch):
+    """Webhook mode: updates come from the Cloudflare gateway with the derived Bearer secret, old ones filtered."""
+    import requests
+    from scout import subscribers
+
+    calls = []
+
+    class R:
+        def __init__(self, data): self.data = data
+        def raise_for_status(self): pass
+        def json(self): return self.data
+
+    def fake_get(url, params=None, headers=None, timeout=None):
+        calls.append((url, params, headers))
+        return R({"ok": True, "result": [{"update_id": 5, "message": {}}, {"update_id": 9, "message": {}}]})
+
+    monkeypatch.setattr(requests, "get", fake_get)
+    get_updates, _ = subscribers.telegram_api("TOKEN", "https://bot.example/")
+    got = get_updates(6)
+    assert [u["update_id"] for u in got] == [9]
+    url, params, headers = calls[-1]
+    assert url == "https://bot.example/pending" and params == {"ack": 6}
+    assert headers["Authorization"] == "Bearer " + subscribers.poll_secret("TOKEN")
+    assert len(subscribers.poll_secret("TOKEN")) == 64
+    subscribers.ack("TOKEN", "https://bot.example", 10)
+    assert calls[-1][1] == {"ack": 10}
+    n = len(calls)
+    subscribers.ack("TOKEN", None, 10)   # getUpdates mode: nothing to ack
+    assert len(calls) == n

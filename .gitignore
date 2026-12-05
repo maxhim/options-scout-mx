@@ -3,3 +3,6 @@ __pycache__/
 data/demo.db
 reports/demo/
 *-chains.db
+worker/wrangler.toml
+worker/node_modules/
+worker/.wrangler/

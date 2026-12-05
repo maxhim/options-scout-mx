@@ -1,6 +1,7 @@
 name: telegram-poll
 
-# Сообщения боту: /start, /stop, /check ТИКЕР. Запускает cron-job.org раз в 5 минут в торговые часы.
+# Сообщения боту: /start, /stop, /check ТИКЕР. Будит бот-шлюз на Cloudflare сразу после сообщения (webhook),
+# а cron-job.org раз в 5 минут в торговые часы подстраховывает.
 # Если новых сообщений нет, выходит за несколько секунд, ничего не устанавливая.
 on:
   workflow_dispatch:
@@ -17,19 +18,27 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      - uses: actions/checkout@v4
       - name: Any new messages?
         id: peek
         env:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
         run: |
-          # unconfirmed updates stay on Telegram's side until the next getUpdates with a higher offset
-          if curl -s "https://api.telegram.org/bot${TELEGRAM_TOKEN}/getUpdates?limit=1&timeout=0" | grep -q '"update_id"'; then
+          # webhook mode (telegram.webhook: true): messages wait in the Cloudflare gateway, else on Telegram's side
+          if grep -qE '^  webhook: true' config.yaml; then
+            GW=$(grep -E '^  gateway:' config.yaml | awk '{print $2}')
+            SECRET=$(printf 'poll:%s' "$TELEGRAM_TOKEN" | sha256sum | cut -c1-64)
+            echo "::add-mask::$SECRET"
+            body=$(curl -s -H "Authorization: Bearer $SECRET" "$GW/pending")
+          else
+            # unconfirmed updates stay on Telegram's side until the next getUpdates with a higher offset
+            body=$(curl -s "https://api.telegram.org/bot${TELEGRAM_TOKEN}/getUpdates?limit=1&timeout=0")
+          fi
+          if printf '%s' "$body" | grep -q '"update_id"'; then
             echo "new=true" >> "$GITHUB_OUTPUT"
           else
             echo "no new messages"
           fi
-      - if: steps.peek.outputs.new == 'true'
-        uses: actions/checkout@v4
       - if: steps.peek.outputs.new == 'true'
         uses: actions/setup-python@v5
         with:

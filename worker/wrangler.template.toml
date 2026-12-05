@@ -1,0 +1,13 @@
+# Filled in by .github/workflows/cloudflare.yml (the KV id is looked up or created there).
+name = "strikepick-bot"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = false
+routes = [{ pattern = "bot.strikepick.app", custom_domain = true }]
+
+[[kv_namespaces]]
+binding = "UPDATES"
+id = "@@KV_ID@@"
+
+[observability]
+enabled = true

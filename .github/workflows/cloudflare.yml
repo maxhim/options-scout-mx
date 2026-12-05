@@ -1,0 +1,132 @@
+name: cloudflare
+
+# Переезд и обслуживание на Cloudflare. Запускается вручную (Actions → cloudflare → Run workflow).
+#   setup        создать проект сайта и залить сайт, подключить strikepick.app, развернуть бот-шлюз (Worker)
+#   webhook-on   Telegram шлёт сообщения боту сразу в Worker (включать после telegram.webhook: true в config.yaml)
+#   webhook-off  вернуть старый режим (getUpdates раз в 5 минут)
+#   status       показать, что настроено
+# Нужны секреты: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, DISPATCH_TOKEN (GitHub, Actions: write), TELEGRAM_TOKEN.
+on:
+  workflow_dispatch:
+    inputs:
+      task:
+        type: choice
+        options: [status, setup, webhook-on, webhook-off]
+        default: status
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloudflare
+  cancel-in-progress: false
+
+env:
+  WRANGLER: wrangler@4.171.0
+  PROJECT: strikepick
+  DOMAIN: strikepick.app
+  BOT_HOST: bot.strikepick.app
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+      DISPATCH_TOKEN: ${{ secrets.DISPATCH_TOKEN }}
+      TASK: ${{ inputs.task }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Check secrets
+        run: |
+          miss=""
+          [ -n "$CLOUDFLARE_API_TOKEN" ] || miss="$miss CLOUDFLARE_API_TOKEN"
+          [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || miss="$miss CLOUDFLARE_ACCOUNT_ID"
+          [ -n "$TELEGRAM_TOKEN" ] || miss="$miss TELEGRAM_TOKEN"
+          if [ "$TASK" = setup ] && [ -z "$DISPATCH_TOKEN" ]; then miss="$miss DISPATCH_TOKEN"; fi
+          if [ -n "$miss" ]; then echo "::error::missing secrets:$miss"; exit 1; fi
+          # derived, so nobody has to create or store them: same formula in scout/subscribers.py
+          echo "HOOK_SECRET=$(printf 'hook:%s' "$TELEGRAM_TOKEN" | sha256sum | cut -c1-48)" >> "$GITHUB_ENV"
+          echo "POLL_SECRET=$(printf 'poll:%s' "$TELEGRAM_TOKEN" | sha256sum | cut -c1-64)" >> "$GITHUB_ENV"
+          echo "::add-mask::$(printf 'hook:%s' "$TELEGRAM_TOKEN" | sha256sum | cut -c1-48)"
+          echo "::add-mask::$(printf 'poll:%s' "$TELEGRAM_TOKEN" | sha256sum | cut -c1-64)"
+
+      - name: Token check
+        run: |
+          curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" https://api.cloudflare.com/client/v4/user/tokens/verify \
+            | python3 -c "import json,sys; r=json.load(sys.stdin); print('token:', r['result']['status'])"
+
+      - name: Site (Cloudflare Pages)
+        if: env.TASK == 'setup'
+        run: |
+          npx -y $WRANGLER pages project create $PROJECT --production-branch main || echo "project exists"
+          npx -y $WRANGLER pages deploy reports --project-name $PROJECT --branch main --commit-dirty=true
+
+      - name: Domain for the site
+        if: env.TASK == 'setup'
+        run: |
+          api() { curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" "$@"; }
+          A="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID"
+          ZONE=$(api "https://api.cloudflare.com/client/v4/zones?name=$DOMAIN" | python3 -c "import json,sys; print(json.load(sys.stdin)['result'][0]['id'])")
+          for host in "$DOMAIN" "www.$DOMAIN"; do
+            api -X POST "$A/pages/projects/$PROJECT/domains" -d "{\"name\":\"$host\"}" | python3 -c "import json,sys; r=json.load(sys.stdin); print('$host pages domain:', 'ok' if r.get('success') else r.get('errors'))"
+            have=$(api "https://api.cloudflare.com/client/v4/zones/$ZONE/dns_records?name=$host" | python3 -c "import json,sys; print(len(json.load(sys.stdin)['result']))")
+            if [ "$have" = 0 ]; then
+              api -X POST "https://api.cloudflare.com/client/v4/zones/$ZONE/dns_records" \
+                -d "{\"type\":\"CNAME\",\"name\":\"$host\",\"content\":\"$PROJECT.pages.dev\",\"proxied\":true}" \
+                | python3 -c "import json,sys; r=json.load(sys.stdin); print('$host dns:', 'created' if r.get('success') else r.get('errors'))"
+            else
+              echo "$host dns: exists"
+            fi
+          done
+
+      - name: Bot gateway (Worker + KV)
+        if: env.TASK == 'setup'
+        working-directory: worker
+        run: |
+          api() { curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" "$@"; }
+          A="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID"
+          KV=$(api "$A/storage/kv/namespaces?per_page=100" | python3 -c "import json,sys; print(next((n['id'] for n in json.load(sys.stdin)['result'] if n['title']=='strikepick-updates'),''))")
+          if [ -z "$KV" ]; then
+            KV=$(api -X POST "$A/storage/kv/namespaces" -d '{"title":"strikepick-updates"}' | python3 -c "import json,sys; print(json.load(sys.stdin)['result']['id'])")
+            echo "kv: created"
+          else
+            echo "kv: exists"
+          fi
+          sed "s/@@KV_ID@@/$KV/" wrangler.template.toml > wrangler.toml
+          npx -y $WRANGLER deploy
+          printf '%s' "$HOOK_SECRET" | npx -y $WRANGLER secret put HOOK_SECRET
+          printf '%s' "$POLL_SECRET" | npx -y $WRANGLER secret put POLL_SECRET
+          printf '%s' "$DISPATCH_TOKEN" | npx -y $WRANGLER secret put GH_TOKEN
+
+      - name: Webhook on
+        if: env.TASK == 'webhook-on'
+        run: |
+          curl -fsS "https://$BOT_HOST/" | head -c 40; echo
+          curl -sS "https://api.telegram.org/bot$TELEGRAM_TOKEN/setWebhook" \
+            --data-urlencode "url=https://$BOT_HOST/telegram" \
+            --data-urlencode "secret_token=$HOOK_SECRET" \
+            --data-urlencode 'allowed_updates=["message"]' \
+            | python3 -c "import json,sys; r=json.load(sys.stdin); print('setWebhook:', r.get('ok'), r.get('description'))"
+
+      - name: Webhook off
+        if: env.TASK == 'webhook-off'
+        run: |
+          curl -sS "https://api.telegram.org/bot$TELEGRAM_TOKEN/deleteWebhook" \
+            | python3 -c "import json,sys; r=json.load(sys.stdin); print('deleteWebhook:', r.get('ok'), r.get('description'))"
+
+      - name: Status
+        if: always()
+        run: |
+          curl -sS "https://api.telegram.org/bot$TELEGRAM_TOKEN/getWebhookInfo" | python3 -c "
+          import json,sys; r=json.load(sys.stdin)['result']
+          print('webhook:', r.get('url') or 'off (getUpdates mode)', '| pending:', r.get('pending_update_count'), '| last error:', r.get('last_error_message'))"
+          for u in "https://$DOMAIN/" "https://$BOT_HOST/"; do
+            echo "$u -> $(curl -s -o /dev/null -w '%{http_code}' "$u")"
+          done

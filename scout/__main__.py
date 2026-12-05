@@ -96,7 +96,9 @@ def poll(a, cfg):
         return
     path = ROOT / "data" / "subscribers.enc"
     data = subscribers.load(path, token)
-    get_updates, send = subscribers.telegram_api(token)
+    tg = cfg.get("telegram") or {}
+    gateway = tg.get("gateway") if tg.get("webhook") else None
+    get_updates, send = subscribers.telegram_api(token, gateway)
     other: list = []
     log = subscribers.sync(token, data, send, get_updates, owner, other)
     if log:
@@ -137,6 +139,7 @@ def poll(a, cfg):
         send(cid, check.answer(text, prov, store, cfg, ny.date(), filings), check.KEYBOARD)
         print(f"check answered: {tk}")
     subscribers.save(path, token, data)
+    subscribers.ack(token, gateway, data.get("offset", 0))
 
 
 POLL = lambda cfg: bool((cfg.get("telegram") or {}).get("poll"))

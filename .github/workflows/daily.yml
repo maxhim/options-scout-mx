@@ -34,6 +34,8 @@ concurrency:
 jobs:
   run:
     runs-on: ubuntu-latest
+    env:
+      CF_ON: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
@@ -49,6 +51,15 @@ jobs:
           path: data/scout-chains.db
           key: chains-${{ github.run_id }}
           restore-keys: chains-
+      - name: Where the site lives
+        id: site
+        run: |
+          python - <<'PY' >> "$GITHUB_OUTPUT"
+          import yaml
+          s = yaml.safe_load(open("config.yaml")).get("site") or {}
+          print("cloudflare=" + ("true" if s.get("cloudflare") else "false"))
+          print("url=" + (s.get("url") or ""))
+          PY
       - name: Run scanner
         id: scan
         env:
@@ -58,7 +69,7 @@ jobs:
           SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          SCOUT_REPORT_URL: ${{ vars.SCOUT_REPORT_URL }}
+          SCOUT_REPORT_URL: ${{ steps.site.outputs.cloudflare == 'true' && steps.site.outputs.url || vars.SCOUT_REPORT_URL }}
           ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}     # закрытая страница /admin/
           GOATCOUNTER_CODE: ${{ vars.GOATCOUNTER_CODE }}    # счётчик посещений сайта
           EVENT: ${{ github.event_name }}
@@ -93,12 +104,21 @@ jobs:
           git commit -m "brief $(date -u +%F-%H%M)" || echo "nothing to commit"
           git pull --rebase -q || true
           git push
+      # Cloudflare Pages (strikepick.app): as soon as the token is there, alongside GitHub Pages
+      - name: Deploy to Cloudflare Pages
+        if: steps.scan.outputs.pages != 'false' && env.CF_ON == 'true'
+        continue-on-error: ${{ steps.site.outputs.cloudflare != 'true' }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx -y wrangler@4.171.0 pages deploy reports --project-name strikepick --branch main --commit-dirty=true
+      # GitHub Pages: the site itself until the move, then only a redirect to strikepick.app
       - if: steps.scan.outputs.pages != 'false'
         uses: actions/configure-pages@v5
       - if: steps.scan.outputs.pages != 'false'
         uses: actions/upload-pages-artifact@v4
         with:
-          path: reports
+          path: ${{ steps.site.outputs.cloudflare == 'true' && 'site-redirect' || 'reports' }}
       # deploy-pages иногда не видит только что загруженный артефакт (задержка на стороне GitHub):
       # пробуем ещё раз через 30 секунд, прежде чем считать запуск упавшим
       - id: deploy
