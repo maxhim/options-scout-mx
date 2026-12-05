@@ -903,3 +903,17 @@ def test_ukrainian_telegram_has_no_russian(tmp_path):
     assert subscribers._lang("/start", {"language_code": "ru"}) == "ru" and subscribers._lang("/start", {"language_code": "es"}) == "en"
     assert subscribers.recipients({"subs": {"1": {"lang": "uk"}}}, "1") == {"1": "uk"}
     assert subscribers.recipients({"subs": {}}, "1") == {"1": "ru"}
+
+
+def test_spread_note_and_drawdown():
+    from scout import journal
+    assert ideas.spread_note({"type": "option", "bid": 1.0, "entry": 1.2})["mid"] == 1.1
+    assert ideas.spread_note({"type": "option", "bid": 1.0, "entry": 1.04}) is None and ideas.spread_note({"type": "stock"}) is None
+    report._set("ru")
+    assert "Спред $0.20 = 18% цены" in report._spread_line({"type": "option", "bid": 1.0, "entry": 1.2})
+    cfg = {"journal": {"portfolio_usd": 10000, "stock_pct": 10}}
+    st = lambda d0, d1, r: {"as_of": d0, "exit_date": d1, "result_r": r, "plan": {"type": "stock"}, "side": "bull"}
+    closed = [st("2026-11-02", "2026-11-05", 0.10), st("2026-11-03", "2026-11-09", -0.15), st("2026-11-04", "2026-11-10", -0.05),
+              st("2026-11-05", "2026-11-12", 0.30)]
+    c = journal.money(closed, [], {}, cfg, "2026-11-12")["closed"]
+    assert round(c["max_dd"], 2) == -200.0 and c["avg_days"] == 5.5   # +100, −150, −50: from the +100 peak down to −100

@@ -85,6 +85,9 @@ def render(tk: str, row: dict | None, store, cfg: dict, as_of: dt.date, filings:
         lim = f" (не дороже ${g['entry_max']:.2f})" if g.get("entry_max") else ""
         L.append(f"🎯 Опцион: {_right(p)} {p['strike']:g} до {_exp(p['exp'])} за ${p['entry']:.2f}{lim} · "
                  f"безубыток ${p['breakeven']:,.2f} ({_pct(report._be(p), 1)}) · шанс {p['pop'] * 100:.0f}% · сила {row['option_score']:.0f}")
+        sp = ideas.spread_note(p)
+        if sp:
+            L.append(f"⚠ Спред ${sp['spread']:.2f} = {sp['pct'] * 100:.0f}% цены: лимитный ордер около ${sp['mid']:.2f}, не по рынку.")
     elif row.get("option_why"):
         L.append(f"🎯 Опцион: нет подходящего — {E(row['option_why'].split(' (')[0])}")
     sp = row.get("stock")

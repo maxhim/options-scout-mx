@@ -183,13 +183,21 @@ def money(closed: list[dict], open_view: list[dict], spy: dict[str, float], cfg:
     for x in closed:
         reasons[x.get("exit_reason") or ""] += 1
     op = [o for o in open_view if o.get("pnl") is not None]
+    # the account curve from closed trades, in exit order: the deepest fall from a peak
+    eq = peak = dd = 0.0
+    for x in sorted(closed, key=lambda x: (x["exit_date"], x.get("id") or 0)):
+        eq += usd(x, x["result_r"], cfg)
+        peak = max(peak, eq)
+        dd = min(dd, eq - peak)
+    days = [(dt.date.fromisoformat(x["exit_date"]) - dt.date.fromisoformat(x["as_of"])).days for x in closed]
     start = min((x["as_of"] for x in list(closed) + list(open_view)), default=None)
     a, b = (_close_on(spy, start), _close_on(spy, today)) if start else (None, None)
     return {
         "portfolio": portfolio(cfg), "start": start,
         "spy_account": portfolio(cfg) * (b / a - 1) if a and b else None,
         "closed": group(closed) | {"options": group(opts), "stocks": group(stks), "reasons": dict(reasons),
-                                   "spy": spy_pnl(closed, "exit_date")},
+                                   "spy": spy_pnl(closed, "exit_date"), "max_dd": dd,
+                                   "avg_days": sum(days) / len(days) if days else None},
         "open": {"n": len(open_view), "pnl": sum(usd(o, o["pnl"], cfg) for o in op), "in_profit": sum(1 for o in op if o["pnl"] > 0),
                  "priced": len(op), "spy": spy_pnl(open_view, "")},
     }

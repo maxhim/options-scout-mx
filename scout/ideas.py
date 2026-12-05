@@ -197,7 +197,7 @@ def build_option(m: dict, sc: dict, chains: dict, as_of: D, cfg: dict, lo: float
             if pop < min_pop:
                 no("pop"); continue
             plan = {"type": "option", "symbol": r["symbol"], "right": right, "strike": r["strike"], "exp": e,
-                    "dte": dte, "entry": ask, "cost_usd": ask * 100, "contracts": 1,
+                    "dte": dte, "entry": ask, "bid": bid, "cost_usd": ask * 100, "contracts": 1,
                     "breakeven": be, "req_move_pct": req, "em_pct": em, "be_to_em": ratio,
                     "pop": pa if right == "call" else 1 - pa, "delta": r["delta"], "iv": r["iv"],
                     "target": round(ask * (1 + oc["target_pct"] / 100), 2),
@@ -415,3 +415,16 @@ def stale(plan: dict, spot: float | None, opt_px: float | None = None) -> dict |
     elif g["entry_max"] and opt_px is not None and opt_px > g["entry_max"]:
         why = "price"
     return {"why": why, "spot": spot, "opt": opt_px, **g} if why else None
+
+
+SPREAD_WARN = 0.08   # bid-ask spread above 8% of the mid: a market order loses that much at once
+
+
+def spread_note(plan: dict) -> dict | None:
+    """{"spread", "pct", "mid"} when buying at the ask would cost a noticeable share of the premium."""
+    bid, ask = plan.get("bid"), plan.get("entry")
+    if plan.get("type") != "option" or not bid or not ask or ask <= bid:
+        return None
+    m = (bid + ask) / 2
+    pct = (ask - bid) / m
+    return {"spread": ask - bid, "pct": pct, "mid": round(m, 2)} if pct >= SPREAD_WARN else None

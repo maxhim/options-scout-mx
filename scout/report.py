@@ -245,6 +245,16 @@ def _guard_line(p: dict, stock: bool = False) -> str:
     return rng[:1].upper() + rng[1:]
 
 
+def _spread_line(p: dict) -> str:
+    from .ideas import spread_note
+    sp = spread_note(p)
+    if not sp:
+        return ""
+    txt = t(f"⚠ Спред ${sp['spread']:.2f} = {sp['pct'] * 100:.0f}% цены: покупать лимитным ордером около ${sp['mid']:.2f} (середина), не по рынку.",
+            f"⚠ Spread ${sp['spread']:.2f} = {sp['pct'] * 100:.0f}% of the price: use a limit order near ${sp['mid']:.2f} (the mid), not a market order.")
+    return f"<p class='guard warn-s'>{E(txt)}</p>"
+
+
 def _stale_note(st: dict | None, rec: dict | None) -> str:
     if not st:
         return ""
@@ -282,7 +292,7 @@ def _option_card(r, as_of):
 {f'<p class="tier">{E(_tier(r))}</p>' if _tier(r) else ''}<p class="why1">{E(_why(r))}</p>{_analysts(r.get('m'))}
 <p class="trade">{E(what)}, {t('экспирация', 'expires')} {_exp(p['exp'])}</p>
 <p class="cost">${p['entry']:.2f} {t('за опцион', 'per option')}, ${p['cost_usd']:,.0f} {t('за контракт. Это максимальный убыток.', 'per contract. That is the maximum loss.')}{(' · ' + E(since)) if since else ''}</p>
-{f'<p class="guard">{E(gl)}</p>' if gl else ''}{f'<p class="pub">{E(pub)}</p>' if pub else ''}{_stale_note(st, rec)}
+{f'<p class="guard">{E(gl)}</p>' if gl else ''}{_spread_line(p)}{f'<p class="pub">{E(pub)}</p>' if pub else ''}{_stale_note(st, rec)}
 <div class="move"><div class="lbl">{t('Нужно до безубытка', 'Move to break even')} <b>{_pct(_be(p))}</b> · {t('ожидаемое движение', 'expected move')} <b>±{_pct(p['em_pct'], sign=False)}</b></div>
 <div class="bar"><i class="em" style="width:{em_w:.0f}%"></i><i class="be" style="left:{be_w:.0f}%"></i></div></div>
 <dl class="kv">
@@ -467,7 +477,7 @@ th{font-size:12px;color:var(--mut);font-weight:600;white-space:nowrap}
 @media (max-width:640px){.jt td,.jt th{padding:6px 4px;font-size:13px}.jt td.nw{white-space:normal;width:5.5em}.jt td small{white-space:normal;max-width:9em;margin-inline-start:auto}}
 .gl{border-bottom:1px dotted currentColor;cursor:help}.glpop{position:fixed;z-index:50;max-width:290px;padding:10px 12px;border-radius:10px;background:#1d2340;border:1px solid #3a4270;color:#e6e8f2;font-size:13px;line-height:1.45;box-shadow:0 6px 24px rgba(0,0,0,.4)}
 .wk-l{margin-bottom:2px}.wk-l .imp{font-size:11px;padding:1px 6px}.wk-ev small.wk-n{display:block;margin-top:4px}
-.card .guard{margin:2px 0;font-size:13px;color:var(--fg)}.card .pub{margin:0 0 6px;font-size:12px;color:var(--mut)}.card .stale{margin:6px 0;padding:8px 10px;border-radius:8px;background:#2b2f40;color:#c9cbd6;font-size:13px}.card.stale{opacity:.6}.card.stale .stale{opacity:1}
+.card .warn-s{color:#e7b34a}.card .guard{margin:2px 0;font-size:13px;color:var(--fg)}.card .pub{margin:0 0 6px;font-size:12px;color:var(--mut)}.card .stale{margin:6px 0;padding:8px 10px;border-radius:8px;background:#2b2f40;color:#c9cbd6;font-size:13px}.card.stale{opacity:.6}.card.stale .stale{opacity:1}
 .card .an{margin:-2px 0 10px;font-size:13px;color:var(--mut);line-height:1.5}.card .an b{color:inherit;font-weight:600}.anbar{display:flex;height:6px;border-radius:3px;overflow:hidden;margin:4px 0;max-width:260px;background:#2a2f45}.anbar i{display:block}.anbar .b{background:#3ecf8e}.anbar .h{background:#8a90a6}.anbar .s{background:#ef5b5b}
 .slab{background:linear-gradient(135deg,#2a3577,#1a2350);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:18px}.slab .big{font-size:30px;line-height:1.15}.slab .big small{font-size:.6em;opacity:.8}.slab p{margin:4px 0 0;color:#c9d0e3}
 .reg{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:18px}.reg h3{font-size:22px}.reg p{margin:6px 0 0}
@@ -886,6 +896,13 @@ def _money_slab(b):
         sp = ma["spy_account"]
         lines.append(t(f"тот же счёт в SPY с {_date(ma['start'])}: ${acc:,.0f} → ${acc + sp:,.0f} ({_pct(sp / acc, 1)})",
                        f"the same account in SPY since {_date(ma['start'])}: ${acc:,.0f} → ${acc + sp:,.0f} ({_pct(sp / acc, 1)})"))
+    risk = []
+    if c.get("n"):
+        risk.append(t(f"макс. просадка счёта {_usdp(c.get('max_dd') or 0, acc)}", f"max drawdown {_usdp(c.get('max_dd') or 0, acc)}"))
+    if c.get("avg_days") is not None:
+        risk.append(t(f"сделка длится в среднем {c['avg_days']:.0f} дн.", f"average trade {c['avg_days']:.0f} days"))
+    if risk:
+        lines.append(" · ".join(risk))
     rs = c.get("reasons") or {}
     if rs:
         lab = {"стоп": t("стоп", "stop"), "тейк": t("цель", "target"), "выход по времени": t("по времени", "time exit"),
