@@ -917,3 +917,25 @@ def test_spread_note_and_drawdown():
               st("2026-11-05", "2026-11-12", 0.30)]
     c = journal.money(closed, [], {}, cfg, "2026-11-12")["closed"]
     assert round(c["max_dd"], 2) == -200.0 and c["avg_days"] == 5.5   # +100, −150, −50: from the +100 peak down to −100
+
+
+def test_lab_records_and_closes_like_the_journal(tmp_path):
+    from scout import admin, lab
+    store = Store(tmp_path / "l.db")
+    d = dt.date(2026, 11, 20)
+    row = {"ticker": "XYZ", "market": False, "m": {"iv_hv": 0.6, "short_float": 0.2, "days_to_cover": 4, "flow_bias": 0.3},
+           "s": {"side": "bull", "stock_score": 55, "driver": "trend"}, "option_score": 45,
+           "option": {"type": "option", "symbol": "XYZ1", "right": "call", "strike": 100.0, "exp": "2026-12-04", "entry": 2.0,
+                      "target": 4.0, "stop": 1.0, "exit_by": "2026-12-04", "underlying": 100.0, "em_pct": 0.05},
+           "stock": {"type": "stock", "side": "bull", "entry": 100.0, "target": 110.0, "stop": 95.0, "exit_by": "2026-12-04", "target_pct": 0.1}}
+    assert lab.record(store, [row], d.isoformat(), False, "2026-11-20T20:35+00:00") == 2
+    assert lab.record(store, [row], d.isoformat(), False, "x") == 0                     # one open idea per strategy and ticker
+    assert lab.record(store, [dict(row, s=dict(row["s"], side="bear"))], d.isoformat(), True, "x") == 0   # panic: no bears
+    bars = {"XYZ": {"date": "2026-11-23", "open": 100, "high": 111, "low": 99, "close": 110}}
+    lab.evaluate(store, dt.date(2026, 11, 23), bars, {"XYZ": {"XYZ1": {"bid": 4.1, "ask": 4.3, "last": 4.2}}})
+    sm = lab.summary(store, CFG)
+    assert sm["squeeze"]["n"] == 1 and sm["squeeze"]["win"] == 1 and sm["cheap_vol"]["n"] == 1
+    assert store.open_recs() == [] and store.closed_recs() == []                         # the real journal is untouched
+    html = admin.body(store, {"subs": {}}, "1", {}, CFG)
+    assert "Лаборатория" in html and "Сжатие шортов" in html and "Исследования" in html
+    assert "<table>" in admin.md_html("# T\nтекст\n| a | b |\n|---|---|\n| 1 | x |\n")

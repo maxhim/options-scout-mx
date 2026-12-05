@@ -163,7 +163,7 @@ def deliver(texts: dict, test: bool, subs_path: Path, consume: bool = True):
     return n, data
 
 
-def record_run(store, brief, mode, delivered, subs, out: Path, subs_path: Path):
+def record_run(store, brief, mode, delivered, subs, out: Path, subs_path: Path, cfg: dict | None = None):
     """Run history (counts only) for the admin page, then rebuild the encrypted admin page."""
     from . import admin, subscribers
 
@@ -185,7 +185,7 @@ def record_run(store, brief, mode, delivered, subs, out: Path, subs_path: Path):
     gc = os.environ.get("GOATCOUNTER_CODE")
     links = {"сайт": notify.site_url("ru"), "Actions": f"https://github.com/{repo}/actions",
              "посещения (GoatCounter)": f"https://{gc}.goatcounter.com" if gc else None}
-    if admin.write(out, store, subs, owner, links):
+    if admin.write(out, store, subs, owner, links, cfg):
         print("admin page updated")
 
 
@@ -367,12 +367,19 @@ def main():
             print(alerts["ru"] or "intraday: nothing new")
             n, subs = deliver(alerts, a.test, subs_path, not POLL(cfg)) if a.notify else (None, None)
             if not a.test:
-                record_run(store, brief, "alert", n, subs, Path(a.out), subs_path)
+                record_run(store, brief, "alert", n, subs, Path(a.out), subs_path, cfg)
             return
         print(texts["ru"])
         n, subs = deliver(texts, a.test, subs_path, not POLL(cfg)) if a.notify else (None, None)
         if not a.test:
-            record_run(store, brief, "preopen" if a.preopen else "brief", n, subs, Path(a.out), subs_path)
+            record_run(store, brief, "preopen" if a.preopen else "brief", n, subs, Path(a.out), subs_path, cfg)
+        else:   # a test run doesn't log itself, but the owner's page is rebuilt so new lab sections can be checked
+            from . import admin, subscribers
+            try:
+                subs_d = subscribers.load(subs_path, os.environ["TELEGRAM_TOKEN"]) if os.environ.get("TELEGRAM_TOKEN") else None
+            except Exception:
+                subs_d = None
+            admin.write(Path(a.out), store, subs_d, os.environ.get("TELEGRAM_CHAT_ID"), {"сайт": notify.site_url("ru")}, cfg)
     else:
         # synthetic volumes and OI are arbitrary: liquidity filters would only hide demo tickers
         cfg["universe"].update(min_dollar_volume=0, min_option_oi=0)

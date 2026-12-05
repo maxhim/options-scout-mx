@@ -46,12 +46,78 @@ def vix_s(r):
     return f", VIX {r['vix']:.1f}" if r.get("vix") else ""
 
 
-def body(store, subs: dict | None, owner: str | None, links: dict) -> str:
+ROOT = __import__("pathlib").Path(__file__).resolve().parents[1]
+
+
+def md_html(md: str) -> str:
+    """The research reports' markdown (headers, paragraphs, pipe tables) as HTML. Text is escaped."""
+    out, table = [], []
+
+    def flush():
+        if table:
+            rows = [r for r in table if not set(r.replace("|", "").strip()) <= set("-: ")]
+            cells = [[c.strip() for c in r.strip().strip("|").split("|")] for r in rows]
+            head, body = cells[0], cells[1:]
+            num = lambda c: bool(c) and c.replace(",", "").replace(".", "").replace("-", "").replace("+", "").replace("−", "").isdigit()
+            out.append("<div class=t><table><tr>" + "".join(f"<th>{E(c)}</th>" for c in head) + "</tr>"
+                       + "".join("<tr>" + "".join(f"<td{' class=n' if num(c) else ''}>{E(c)}</td>" for c in r) + "</tr>" for r in body)
+                       + "</table></div>")
+            table.clear()
+    for line in md.splitlines():
+        if line.startswith("|"):
+            table.append(line)
+            continue
+        flush()
+        if line.startswith("## "):
+            out.append(f"<h3>{E(line[3:])}</h3>")
+        elif line.startswith("# "):
+            out.append(f"<h3>{E(line[2:])}</h3>")
+        elif line.strip() and line.strip() != "_нет данных_":
+            out.append(f"<p class=m>{E(line.strip())}</p>")
+    flush()
+    return "".join(out)
+
+
+def research_html() -> str:
+    """The latest report of each kind from research/backtest/<date>/*.md, newest first, folded."""
+    seen, parts = set(), []
+    for d in sorted((ROOT / "research" / "backtest").glob("*"), reverse=True):
+        for f in sorted(d.glob("*.md")):
+            if f.name in seen:
+                continue
+            seen.add(f.name)
+            title = f.read_text(encoding="utf-8").splitlines()[0].lstrip("# ").strip()
+            parts.append(f"<details><summary>{E(title)}</summary>{md_html(f.read_text(encoding='utf-8'))}</details>")
+    return "".join(parts) or "<p class=m>Отчётов пока нет.</p>"
+
+
+def lab_html(store, cfg) -> str:
+    from . import lab
+    from .report import idea_label, _set
+    _set("ru")
+    acc = journal.portfolio(cfg)
+    sm = lab.summary(store, cfg)
+    cards, rows = [], []
+    for k, (name, rule) in lab.STRATEGIES.items():
+        x = sm[k]
+        res = f"{'+' if x['usd'] >= 0 else '−'}${abs(x['usd']):,.0f} ({x['usd'] / acc * 100:+.1f}% счёта)" if x["n"] else "—"
+        cards.append(f"<div><small>{E(name)}</small><b>{res}</b><span>закрыто {x['n']}, в плюсе {x['win']} · открыто {len(x['open'])}</span></div>")
+        rows.append(f"<h3>{E(name)}</h3><p class=m>{E(rule)}</p>")
+        trs = "".join(f"<tr><td>{E(idea_label(r))}</td><td>{E(r['as_of'])}</td><td>открыта</td><td class=n>—</td></tr>" for r in x["open"])
+        trs += "".join(f"<tr><td>{E(idea_label(r))}</td><td>{E(r['as_of'])} → {E(r['exit_date'])}</td><td>{E(r['exit_reason'] or '')}</td>"
+                       f"<td class=n>{journal.usd(r, r['result_r'], cfg):+,.0f}$ ({_pct(r['result_r'])})</td></tr>" for r in x["closed"])
+        rows.append(f"<div class=t><table><tr><th>Идея</th><th>Даты</th><th>Итог</th><th class=n>$</th></tr>{trs}</table></div>" if trs
+                    else "<p class=m>Пока ни одной идеи.</p>")
+    return (f"<p class=m>Экспериментальные стратегии на живом рынке: те же правила выхода и размер позиций, что в журнале. "
+            f"Пользователи их не видят.</p><div class=k>{''.join(cards)}</div>{''.join(rows)}")
+
+
+def body(store, subs: dict | None, owner: str | None, links: dict, cfg: dict | None = None) -> str:
     subs = (subs or {}).get("subs", {})
     others = {c: s for c, s in subs.items() if c != str(owner)}
     today = dt.date.today()
     new7 = sum(1 for s in others.values() if s.get("since", "") >= (today - dt.timedelta(days=7)).isoformat())
-    by_lang = {lg: sum(1 for s in others.values() if s["lang"] == lg) for lg in ("ru", "en")}
+    by_lang = {lg: sum(1 for s in others.values() if s["lang"] == lg) for lg in ("ru", "uk", "en")}
     runs = store.runs(60)
     closed, opened = store.closed_recs(), store.open_recs()
     st_all, st30 = journal.stats(closed), journal.stats(closed, (today - dt.timedelta(days=30)).isoformat())
@@ -80,10 +146,12 @@ def body(store, subs: dict | None, owner: str | None, links: dict) -> str:
         for r in runs)
     lk = " · ".join(f'<a href="{E(u)}" target="_blank" rel="noopener">{E(n)}</a>' for n, u in links.items() if u)
     return f"""<h1>Falco Scout · админка</h1><p class=m>Обновлено {dt.datetime.now(MAD):%d.%m.%Y %H:%M} (Мадрид) · {lk}</p>
-<div class=k><div><small>Подписчики</small><b>{len(others)}</b><span>ru {by_lang['ru']} · en {by_lang['en']} · +{new7} за 7 дней</span></div>
+<div class=k><div><small>Подписчики</small><b>{len(others)}</b><span>ru {by_lang['ru']} · uk {by_lang['uk']} · en {by_lang['en']} · +{new7} за 7 дней</span></div>
 <div><small>Запусков записано</small><b>{len(runs)}</b><span>последний {(_local(runs[0]['ts']) if runs else '—')}</span></div>
 <div><small>Идеи в журнале</small><b>{len(opened)} / {len(closed)}</b><span>открыто / закрыто</span></div>
 <div><small>Итог 30 дней</small><b>{_pct(st30['all']['avg_r']) if st30['all']['n'] else '—'}</b><span>{st30['all']['n']} закрыто{f", {st30['all']['win'] * 100:.0f}% в плюсе" if st30['all']['n'] else ''}</span></div></div>
+<h2>Лаборатория</h2>{lab_html(store, cfg or {})}
+<h2>Исследования</h2>{research_html()}
 <h2>Подписчики</h2>{f'<div class=t><table><tr><th>Кто</th><th>Язык</th><th>С</th></tr>{sub_rows}</table></div>' if sub_rows else '<p class=m>Пока никого, кроме тебя.</p>'}
 {f'<h2>Рост подписчиков</h2><div class=t><table><tr><th>Дата</th><th class=n>Всего</th></tr>{"".join(growth)}</table></div>' if growth else ''}
 <h2>Запуски</h2><p class=m>Режим: brief — вечерний или ручной бриф, alert — дневной алерт. Отбор: проверено → ликвидных → полный разбор.</p>
@@ -95,7 +163,7 @@ def body(store, subs: dict | None, owner: str | None, links: dict) -> str:
 PAGE = """<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><title>Falco Scout · админка</title><style>
 :root{color-scheme:dark}body{margin:0;background:#0b1020;color:#e8ecf4;font:15px/1.5 system-ui,sans-serif}
-main{max-width:980px;margin:0 auto;padding:24px 16px 48px}h1{font-size:24px;margin:0 0 4px}h2{font-size:18px;margin:26px 0 8px}
+main{max-width:980px;margin:0 auto;padding:24px 16px 48px}h1{font-size:24px;margin:0 0 4px}h2{font-size:18px;margin:26px 0 8px}h3{font-size:15px;margin:16px 0 6px}details{margin:6px 0;padding:8px 12px;background:#121a2e;border:1px solid #222c45;border-radius:10px}summary{cursor:pointer;font-weight:600}
 .m{color:#8b95ad;margin:0 0 8px}a{color:#7c8cff}
 .k{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin-top:14px}
 .k div{background:#121a2e;border:1px solid #222c45;border-radius:12px;padding:12px}.k small{display:block;color:#8b95ad;font-size:12px;text-transform:uppercase}
@@ -120,12 +188,12 @@ document.getElementById('f').addEventListener('submit',async e=>{e.preventDefaul
 </script></body></html>"""
 
 
-def write(out_dir, store, subs: dict | None, owner: str | None, links: dict) -> bool:
+def write(out_dir, store, subs: dict | None, owner: str | None, links: dict, cfg: dict | None = None) -> bool:
     password = os.environ.get("ADMIN_PASSWORD")
     if not password:
         return False
     import json
-    data = encrypt(body(store, subs, owner, links), password)
+    data = encrypt(body(store, subs, owner, links, cfg), password)
     (out_dir / "admin").mkdir(parents=True, exist_ok=True)
     (out_dir / "admin" / "index.html").write_text(PAGE.replace("@@DATA@@", json.dumps(data)), encoding="utf-8")
     return True

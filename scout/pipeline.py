@@ -4,7 +4,7 @@ from __future__ import annotations
 import datetime as dt
 import traceback
 
-from . import analysts, ideas, journal, sectors, signals
+from . import analysts, lab, ideas, journal, sectors, signals
 from . import market as market_tab
 from .mathx import mid
 
@@ -126,7 +126,7 @@ def run(as_of: D, provider, store, cfg: dict, log=print, record: bool = True) ->
     if panic["panic"]:
         log(f"PANIC regime: VIX {panic['vix']}, S&P from 3-month high {panic['dd']}: bearish trend ideas are off")
     uni = cfg.get("universe", {})
-    open_tk = {rec["ticker"] for rec in store.open_recs()}
+    open_tk = {rec["ticker"] for rec in store.open_recs()} | {rec["ticker"] for rec in lab.LabBook(store).open_recs()}
 
     # ---- stage 1: cheap prices for the whole universe, liquidity filter, preliminary rank
     names = list(dict.fromkeys(cfg["watchlist"] + uni.get("tickers", [])))
@@ -182,6 +182,7 @@ def run(as_of: D, provider, store, cfg: dict, log=print, record: bool = True) ->
             log(traceback.format_exc(limit=2))
 
     closed_today = journal.evaluate(store, as_of, bars_today, chains_today)
+    lab.evaluate(store, as_of, bars_today, chains_today)   # experimental strategies: same exit rules, owner-only
 
     oc = cfg["output"]
     names = [r for r in rows if not r["market"]]
@@ -288,6 +289,10 @@ def run(as_of: D, provider, store, cfg: dict, log=print, record: bool = True) ->
         open_view.append({**rec, "current": cur, "pnl": journal.pnl(rec, cur), "spot": spot,
                           "stale": ideas.stale(p, spot, ask)})
 
+    if record:
+        n_lab = lab.record(store, rows, iso, panic["panic"], now_utc)
+        if n_lab:
+            log(f"lab: {n_lab} experimental ideas recorded")
     store.prune_chains(3)
     store.commit()
     closed = store.closed_recs()
