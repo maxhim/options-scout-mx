@@ -19,6 +19,7 @@ universe:
 
 telegram:
   bot_username: option_scout_bot   # запасной вариант: движок сам спрашивает имя бота у Telegram
+  check_public: false      # /check и подсказки о нём: пока только владельцу
   poll: true               # сообщения боту (/start, /stop, /check) читает только poll.yml раз в 5 минут (cron-job.org)
 
 journal:                   # как журнал считает деньги: один модельный счёт на все сделки

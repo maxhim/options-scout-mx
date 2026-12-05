@@ -71,8 +71,9 @@ def telegram(text: str, url: str | None = None) -> bool:
     return _post(token, chat, with_link(text, url))
 
 
-def broadcast(texts: dict[str, str], recipients: dict[str, str]) -> int:
-    """texts: lang -> message; recipients: chat_id -> lang. Returns messages delivered."""
+def broadcast(texts: dict[str, str], recipients: dict[str, str], extra: dict[str, str] | None = None) -> int:
+    """texts: lang -> message; recipients: chat_id -> lang; extra: chat_id -> a line added for that chat only.
+    Returns messages delivered."""
     token = os.environ.get("TELEGRAM_TOKEN")
     if not token:
         return 0
@@ -81,6 +82,8 @@ def broadcast(texts: dict[str, str], recipients: dict[str, str]) -> int:
         text = texts.get(lang) or texts.get("ru")
         if not text:
             continue
+        if extra and extra.get(chat):
+            text = text + "\n\n" + extra[chat]
         sent += bool(_post(token, chat, with_link(text, site_url(lang), lang)))
         time.sleep(0.05)  # well under Telegram's 30 messages/second
     if recipients and not sent:

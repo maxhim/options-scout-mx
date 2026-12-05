@@ -814,6 +814,8 @@ def test_check_command(tmp_path):
     from scout import check, subscribers
     assert check.parse("/check fslr") == "FSLR" and check.parse("/check $brk.b") == "BRK.B" and check.parse("/check") is None
     assert check.parse("/check 123") is None
+    assert check.ticker_of("fslr") == "FSLR" and check.ticker_of("$nvda") == "NVDA" and check.ticker_of("/check amd") == "AMD"
+    assert check.ticker_of("привет") is None and check.ticker_of("what is up") is None and check.ticker_of(check.BUTTON) is None
     data = {}
     assert all(check.allowed(data, "7", "1", "2026-12-07") for _ in range(5)) and not check.allowed(data, "7", "1", "2026-12-07")
     assert check.allowed(data, "7", "1", "2026-12-08") and check.allowed(data, "1", "1", "2026-12-07")   # new day; owner unlimited
@@ -826,10 +828,11 @@ def test_check_command(tmp_path):
     # the poll hands every other command over; /start still subscribes
     sent, other = [], []
     ups = [{"update_id": 5, "message": {"chat": {"id": 1, "type": "private"}, "text": "/check NVDA", "from": {}}},
-           {"update_id": 6, "message": {"chat": {"id": 2, "type": "private"}, "text": "/start", "from": {}}}]
+           {"update_id": 6, "message": {"chat": {"id": 2, "type": "private"}, "text": "/start", "from": {}}},
+           {"update_id": 7, "message": {"chat": {"id": 1, "type": "private"}, "text": "fslr", "from": {}}}]
     data = {"offset": 0, "subs": {}}
-    subscribers.sync("t", data, lambda c, x: sent.append(c), lambda off: ups, "1", other)
-    assert other == [("1", "/check NVDA", {})] and "2" in data["subs"] and data["offset"] == 7
+    subscribers.sync("t", data, lambda c, x, *_: sent.append(c), lambda off: ups, "1", other)
+    assert other == [("1", "/check NVDA", {}), ("1", "fslr", {})] and "2" in data["subs"] and data["offset"] == 8
 
 
 def test_entry_guard_and_stale():

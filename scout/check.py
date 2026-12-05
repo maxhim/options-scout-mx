@@ -13,6 +13,22 @@ from .report import E, _date, _exp, _pct, _right, t
 
 TICKER = re.compile(r"^[A-Z]{1,5}([.-][A-Z]{1,2})?$")
 DAILY_LIMIT = 5
+BUTTON = "🔎 Проверить тикер"
+KEYBOARD = {"keyboard": [[{"text": BUTTON}]], "resize_keyboard": True, "is_persistent": True}
+PROMPT = ("Напиши тикер, например <b>FSLR</b> или <b>NVDA</b>.\n"
+          "<i>Бот проверяет сообщения раз в 5 минут, поэтому разбор придёт в течение 5 минут, а не сразу.</i>")
+HINT = "🔎 Любой тикер — просто напиши его боту (например, FSLR), разбор придёт в течение 5 минут."
+
+
+def ticker_of(text: str) -> str | None:
+    """'/check fslr', 'FSLR', '$fslr' -> 'FSLR'. Plain words that aren't a ticker give None."""
+    t_ = text.strip()
+    if t_.split()[0].split("@")[0].lower() == "/check":
+        return parse(t_)
+    if len(t_.split()) == 1:
+        tk = t_.upper().lstrip("$")
+        return tk if TICKER.match(tk) else None
+    return None
 
 
 def parse(text: str) -> str | None:
@@ -95,7 +111,7 @@ def render(tk: str, row: dict | None, store, cfg: dict, as_of: dt.date, filings:
 
 
 def answer(text: str, provider, store, cfg: dict, as_of: dt.date, filings=None, log=print) -> str:
-    tk = parse(text)
+    tk = ticker_of(text)
     if not tk:
         return "Напиши тикер: /check FSLR"
     try:

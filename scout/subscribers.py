@@ -68,7 +68,11 @@ def sync(token: str, data: dict, send, get_updates, owner: str | None = None, ot
         data["offset"] = max(data.get("offset", 0), u["update_id"] + 1)
         msg = u.get("message") or {}
         chat, text = msg.get("chat", {}), (msg.get("text") or "").strip()
-        if chat.get("type") != "private" or not text.startswith("/"):
+        if chat.get("type") != "private" or not text:
+            continue
+        if not text.startswith("/"):   # a plain message (a ticker, a button): the poll decides
+            if other is not None:
+                other.append((str(chat["id"]), text, msg.get("from", {})))
             continue
         cid, cmd = str(chat["id"]), text.split()[0].split("@")[0].lower()
         user = msg.get("from", {})
@@ -114,14 +118,33 @@ def telegram_api(token: str):
         r.raise_for_status()
         return r.json().get("result", [])
 
-    def send(chat_id, text):
+    def send(chat_id, text, markup=None):
+        body = {"chat_id": chat_id, "text": text, "parse_mode": "HTML", "disable_web_page_preview": True}
+        if markup:
+            body["reply_markup"] = markup
         try:
-            requests.post(f"{base}/sendMessage", json={"chat_id": chat_id, "text": text, "parse_mode": "HTML",
-                                                        "disable_web_page_preview": True}, timeout=20)
+            requests.post(f"{base}/sendMessage", json=body, timeout=20)
         except Exception as ex:  # one blocked user must not stop the rest
             print("telegram send failed:", ex)
 
     return get_updates, send
+
+
+def set_commands(token: str, owner: str | None, public: bool):
+    """The '/' menu in Telegram. While /check is tested only the owner's chat lists it."""
+    import requests
+
+    base = f"https://api.telegram.org/bot{token}"
+    full = [{"command": "check", "description": "Разбор любого тикера (ответ в течение 5 минут)"},
+            {"command": "stop", "description": "Отписаться"}, {"command": "start", "description": "Подписаться"}]
+    short = [c for c in full if c["command"] != "check"]
+    try:
+        requests.post(f"{base}/setMyCommands", json={"commands": full if public else short}, timeout=20)
+        if owner and not public:
+            requests.post(f"{base}/setMyCommands", json={"commands": full,
+                                                         "scope": {"type": "chat", "chat_id": int(owner)}}, timeout=20)
+    except Exception as ex:
+        print("setMyCommands failed:", ex)
 
 
 def run_load(path: Path) -> dict | None:

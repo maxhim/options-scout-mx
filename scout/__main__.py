@@ -98,34 +98,46 @@ def poll(a, cfg):
     log = subscribers.sync(token, data, send, get_updates, owner, other)
     if log:
         print("subscribers:", " ".join(log))
-    asks = [(cid, text) for cid, text, _ in other if text.split()[0].split("@")[0].lower() == "/check"]
-    if asks:
-        ny = dt.datetime.now(ZoneInfo("America/New_York"))
-        store = Store(Path(a.db), Path(a.db).with_name("scout-chains.db"))
-        prov = make_provider(a.provider, ny.date())
-        for cid, text in asks:
-            if not (owner and cid == str(owner)):
-                send(cid, "🔎 /check скоро будет доступен всем подписчикам.")
-                continue
-            if not check.allowed(data, cid, owner, ny.date().isoformat()):
-                send(cid, f"Лимит: {check.DAILY_LIMIT} проверок в день. Завтра снова.")
-                continue
-            filings, tk = [], check.parse(text)
-            if tk and os.environ.get("SEC_USER_AGENT"):
-                from . import sec
-                try:
-                    filings = sec.recent([tk], ny.date() - dt.timedelta(days=4)) or []
-                except Exception as ex:
-                    print("sec:", ex)
-            send(cid, check.answer(text, prov, store, cfg, ny.date(), filings))
-            print(f"check answered: {text.split()[1:2]}")
+    public = bool((cfg.get("telegram") or {}).get("check_public"))
+    if other:
+        subscribers.set_commands(token, owner, public)
+    ny = dt.datetime.now(ZoneInfo("America/New_York"))
+    store = prov = None
     for cid, text, _ in other:
-        if text.split()[0].split("@")[0].lower() not in ("/check",):
-            send(cid, "Команды: /check ТИКЕР · /stop · /start")
+        is_owner = bool(owner) and cid == str(owner)
+        cmd = text.split()[0].split("@")[0].lower()
+        tk = check.ticker_of(text)
+        if text == check.BUTTON or (cmd == "/check" and not tk):
+            send(cid, check.PROMPT if (is_owner or public) else "🔎 Проверка тикеров скоро будет доступна всем подписчикам.",
+                 check.KEYBOARD if (is_owner or public) else None)
+            continue
+        if not tk:
+            send(cid, "Не понял. Напиши тикер (например, FSLR) или нажми «" + check.BUTTON + "». Отписаться: /stop"
+                 if (is_owner or public) else "Команды: /start · /stop")
+            continue
+        if not (is_owner or public):
+            send(cid, "🔎 Проверка тикеров скоро будет доступна всем подписчикам.")
+            continue
+        if not check.allowed(data, cid, owner, ny.date().isoformat()):
+            send(cid, f"Лимит: {check.DAILY_LIMIT} проверок в день. Завтра снова.")
+            continue
+        if store is None:
+            store = Store(Path(a.db), Path(a.db).with_name("scout-chains.db"))
+            prov = make_provider(a.provider, ny.date())
+        filings = []
+        if os.environ.get("SEC_USER_AGENT"):
+            from . import sec
+            try:
+                filings = sec.recent([tk], ny.date() - dt.timedelta(days=4)) or []
+            except Exception as ex:
+                print("sec:", ex)
+        send(cid, check.answer(text, prov, store, cfg, ny.date(), filings), check.KEYBOARD)
+        print(f"check answered: {tk}")
     subscribers.save(path, token, data)
 
 
 POLL = lambda cfg: bool((cfg.get("telegram") or {}).get("poll"))
+CHECK_PUBLIC = False   # set from config in main(): telegram.check_public
 
 
 def deliver(texts: dict, test: bool, subs_path: Path, consume: bool = True):
@@ -142,7 +154,11 @@ def deliver(texts: dict, test: bool, subs_path: Path, consume: bool = True):
     data = (subscribers.run_sync(subs_path) if consume else subscribers.run_load(subs_path)) or {}
     if not texts:
         return 0, data
-    n = notify.broadcast(texts, subscribers.recipients(data, os.environ.get("TELEGRAM_CHAT_ID")))
+    from .check import HINT
+    rec = subscribers.recipients(data, os.environ.get("TELEGRAM_CHAT_ID"))
+    owner = os.environ.get("TELEGRAM_CHAT_ID")
+    hint = {c: HINT for c, lg in rec.items() if lg == "ru" and (CHECK_PUBLIC or c == str(owner))}
+    n = notify.broadcast(texts, rec, hint)
     print(f"delivered to {n} chats")
     return n, data
 
@@ -216,6 +232,8 @@ def main():
     d.add_argument("--config")
     a = ap.parse_args()
     cfg = load_cfg(a.config)
+    global CHECK_PUBLIC
+    CHECK_PUBLIC = bool((cfg.get("telegram") or {}).get("check_public"))
 
     if a.cmd == "universe":
         from . import universe
