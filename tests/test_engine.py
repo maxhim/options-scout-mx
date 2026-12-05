@@ -658,15 +658,15 @@ def test_forex_factory_merge_and_sec_filings():
     assert len(fs) == 1 and fs[0]["items"][0][0] == "5.02" and fs[0]["url"].endswith("/000104581026000090/a.htm")
     b = {"as_of": "2026-11-24", "macro": {"filings": fs}, "options": [], "stocks": [], "rebounds": []}
     report._set("ru")
-    assert "NVDA</a> — ❗уход или назначение руководителей" in report._tg_filings(b)
+    assert "❗ Уход или назначение руководителей: <a href" in report._tg_filings(b) and "NVDA</a>" in report._tg_filings(b)
     # two 8-Ks of one company: one line, items not repeated; each company on its own line
     dis = [{"ticker": "DIS", "date": "2026-11-24", "url": "u1", "items": [("5.02", "уход или назначение руководителей", "x", True)]},
            {"ticker": "DIS", "date": "2026-11-24", "url": "u2", "items": [("5.02", "уход или назначение руководителей", "x", True),
                                                                           ("8.01", "другое важное событие", "y", False)]},
            {"ticker": "AXP", "date": "2026-11-24", "url": "u3", "items": [("5.02", "уход или назначение руководителей", "x", True)]}]
     tg = report._tg_filings(dict(b, macro={"filings": dis}))
-    assert tg.split("\n")[1:] == ["• <a href='u1'>DIS</a> — ❗уход или назначение руководителей; другое важное событие",
-                                   "• <a href='u3'>AXP</a> — ❗уход или назначение руководителей"]
+    assert tg.split("\n")[1:] == ["❗ Уход или назначение руководителей: <a href='u1'>DIS</a>, <a href='u3'>AXP</a>",
+                                   "Другое важное событие: <a href='u2'>DIS</a>"]
 
 
 def test_journal_in_dollars():
@@ -774,7 +774,12 @@ def test_analysts_summary_and_card_line():
     assert abs(c["an_target_chg"] - (251.71 / 262.5 - 1)) < 1e-12 and abs(c["an_rating_chg"] - 0.1) < 1e-12
     report._set("ru")
     line = report._analysts(dict(c, price=153.22), html=False)
-    assert line == "Аналитики: средняя цель $251.71 (+64% к цене) · за неделю −4.1% · консенсус «покупать» (1.9, 37 аналит.)"
+    assert line == "Аналитики: Средняя цель $251.71 — на 64% выше текущей цены · за неделю снизили на 4.1%"
+    c = analysts.consensus({"an_target": 251.71, "an_rating": 1.9, "an_count": 37, "an_buy": 27, "an_hold": 8, "an_sell": 2}, None)
+    line = report._analysts(dict(c, price=153.22), html=False)
+    assert line == "Аналитики (37): 27 покупать · 8 держать · 2 продавать Средняя цель $251.71 — на 64% выше текущей цены"
+    h = report._analysts(dict(c, price=153.22))
+    assert "class='anbar'" in h and "width:73.0%" in h and "width:5.4%" in h
     assert analysts.consensus(None, None)["an_target"] is None and report._analysts({}) == ""
 
 

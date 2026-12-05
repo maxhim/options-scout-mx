@@ -376,10 +376,19 @@ class YFinanceProvider(Provider):
     def analyst_consensus(self, ticker):
         info = self._retry(lambda: self._tk(ticker).info, tries=2) or {}
         tp, rm, n = info.get("targetMeanPrice"), info.get("recommendationMean"), info.get("numberOfAnalystOpinions")
-        if not tp and not rm:
-            return None
-        return {"an_target": float(tp) if tp else None, "an_rating": float(rm) if rm else None,
-                "an_count": int(n) if n else None}
+        out = {"an_target": float(tp) if tp else None, "an_rating": float(rm) if rm else None,
+               "an_count": int(n) if n else None}
+        try:  # this month's split of recommendations; strong buy/sell folded into buy/sell
+            df = self._retry(lambda: self._tk(ticker).recommendations, tries=2)
+            row = df[df["period"] == "0m"].iloc[0] if df is not None and len(df) else None
+            if row is not None:
+                b, h, s_ = (int(row.get("strongBuy", 0)) + int(row.get("buy", 0)), int(row.get("hold", 0)),
+                            int(row.get("sell", 0)) + int(row.get("strongSell", 0)))
+                if b + h + s_:
+                    out.update(an_buy=b, an_hold=h, an_sell=s_)
+        except Exception:
+            pass
+        return out if (tp or rm or out.get("an_buy") is not None) else None
 
     def analyst_actions(self, ticker):
         from zoneinfo import ZoneInfo

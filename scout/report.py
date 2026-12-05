@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import datetime as _dt
 import html
+import re
 from urllib.parse import quote
 
 from . import sectors
@@ -165,23 +166,38 @@ def _panic_note(b, html=True):
 
 
 def _analysts(m: dict | None, html: bool = True) -> str:
-    """Analyst consensus and its change over a week: context on the card, not part of the score."""
-    from .analysts import rating_word
+    """Analysts on the card: how many say buy / hold / sell, the mean target against the price and its weekly change.
+    Context only, not part of the score."""
     m = m or {}
-    tp, r = m.get("an_target"), m.get("an_rating")
-    if not tp and not r:
+    tp = m.get("an_target")
+    b, h, sl = m.get("an_buy"), m.get("an_hold"), m.get("an_sell")
+    split = b is not None and (b + h + sl) > 0
+    if not tp and not split:
         return ""
-    bits = []
+    rows = []
+    if split:
+        n = b + h + sl
+        rows.append(f"<b>{t('Аналитики', 'Analysts')} ({n}):</b> " + " · ".join(
+            f"{k} {w}" for k, w in ((b, t("покупать", "buy")), (h, t("держать", "hold")), (sl, t("продавать", "sell"))) if k))
+        if html:
+            rows.append("<span class='anbar' aria-hidden='true'>" + "".join(
+                f"<i class='{c}' style='width:{k / n * 100:.1f}%'></i>" for k, c in ((b, "b"), (h, "h"), (sl, "s")) if k) + "</span>")
     if tp:
-        up = f" ({_pct(tp / m['price'] - 1, 0)} {t('к цене', 'vs price')})" if m.get("price") else ""
-        bits.append(t("средняя цель", "mean target") + f" ${tp:,.2f}{up}")
-    if m.get("an_target_chg") is not None and abs(m["an_target_chg"]) >= 0.001:
-        bits.append(t("за неделю", "past week") + f" {_pct(m['an_target_chg'], 1)}")
-    if r:
-        n = f", {m['an_count']} {t('аналит.', 'analysts')}" if m.get("an_count") else ""
-        bits.append(t("консенсус", "consensus") + f" «{rating_word(r, _LANG)}» ({r:.1f}{n})")
-    txt = t("Аналитики: ", "Analysts: ") + " · ".join(bits)
-    return f"<p class='an'>{E(txt)}</p>" if html else txt
+        txt = t("Средняя цель", "Mean target") + f" ${tp:,.2f}"
+        if m.get("price"):
+            d = tp / m["price"] - 1
+            txt += " — " + (t(f"на {abs(d) * 100:.0f}% выше текущей цены", f"{abs(d) * 100:.0f}% above the price") if d >= 0
+                            else t(f"на {abs(d) * 100:.0f}% ниже текущей цены", f"{abs(d) * 100:.0f}% below the price"))
+        c = m.get("an_target_chg")
+        if c is not None and abs(c) >= 0.001:
+            txt += " · " + (t(f"за неделю повысили на {c * 100:.1f}%", f"raised {c * 100:.1f}% this week") if c > 0
+                            else t(f"за неделю снизили на {abs(c) * 100:.1f}%", f"cut {abs(c) * 100:.1f}% this week"))
+        rows.append(E(txt))
+    if not split:
+        rows[0] = f"<b>{t('Аналитики', 'Analysts')}:</b> " + rows[0]
+    if not html:
+        return " ".join(re.sub("<[^>]+>", "", x) for x in rows)
+    return "<div class='an'>" + "".join(f"<div>{x}</div>" for x in rows) + "</div>"
 
 
 def _option_card(r, as_of):
@@ -379,7 +395,7 @@ th{font-size:12px;color:var(--mut);font-weight:600;white-space:nowrap}
 .jt .grp th{cursor:pointer;text-align:start;background:#141a33;padding:8px 10px;font-weight:600}.jt .grp th span+span{float:inline-end}.jt .grp th::before{content:"▾ ";opacity:.6}
 .jt .shut .grp th::before{content:"▸ "}.jt .shut tr:not(.grp){display:none}.showall{margin-top:8px;background:none;border:1px solid var(--line);color:inherit;border-radius:8px;padding:6px 12px;cursor:pointer;font:inherit}
 @media (max-width:640px){.jt td,.jt th{padding:6px 4px;font-size:13px}.jt td.nw{white-space:normal;width:5.5em}.jt td small{white-space:normal;max-width:9em;margin-inline-start:auto}}
-.card .an{margin:-4px 0 8px;font-size:13px;color:var(--mut)}
+.card .an{margin:-2px 0 10px;font-size:13px;color:var(--mut);line-height:1.5}.card .an b{color:inherit;font-weight:600}.anbar{display:flex;height:6px;border-radius:3px;overflow:hidden;margin:4px 0;max-width:260px;background:#2a2f45}.anbar i{display:block}.anbar .b{background:#3ecf8e}.anbar .h{background:#8a90a6}.anbar .s{background:#ef5b5b}
 .slab{background:linear-gradient(135deg,#2a3577,#1a2350);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:18px}.slab .big{font-size:30px;line-height:1.15}.slab .big small{font-size:.6em;opacity:.8}.slab p{margin:4px 0 0;color:#c9d0e3}
 .reg{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:18px}.reg h3{font-size:22px}.reg p{margin:6px 0 0}
 .idx{display:flex;gap:18px;flex-wrap:wrap;margin-top:10px;font-size:14px}
@@ -510,13 +526,14 @@ def _tg_filings(b):
     sel = [f for f in fs if f["date"] >= prev and (any(i[3] for i in f["items"]) or f["ticker"] in idea)]
     if not sel:
         return ""
-    by: dict[str, dict] = {}   # one line per company: several 8-Ks of one ticker merged, items not repeated
+    ev: dict[str, dict] = {}   # one line per event: its companies, each a link to its own filing
     for f in sel:
-        g = by.setdefault(f["ticker"], {"url": f["url"], "items": []})
-        for it in f["items"]:
-            if it[1] not in [x[1] for x in g["items"]]:
-                g["items"].append(it)
-    lines = [f"• <a href='{E(g['url'])}'>{E(tk)}</a> — {E(_filing_items(g))}" for tk, g in list(by.items())[:5]]
+        for code, ru, en, imp in f["items"]:
+            g = ev.setdefault(code, {"name": en if _LANG == "en" else ru, "imp": imp, "tk": {}})
+            g["tk"].setdefault(f["ticker"], f["url"])
+    order = sorted(ev.values(), key=lambda g: not g["imp"])   # important first, otherwise as they came
+    lines = [("❗ " if g["imp"] else "") + E(g["name"][:1].upper() + g["name"][1:]) + ": "
+             + ", ".join(f"<a href='{E(u)}'>{E(tk)}</a>" for tk, u in list(g["tk"].items())[:6]) for g in order[:5]]
     return "📄 <b>" + t("Раскрытия SEC", "SEC filings") + "</b>\n" + "\n".join(lines)
 
 
